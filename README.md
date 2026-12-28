@@ -10,11 +10,20 @@ own folder with the source, the comparison against the paper, whether the result
 what the method would cost on real hardware (multiplications, memory, latency,
 fixed-point loss). Everything runs with free tools.
 
+**What each guide contains**
+
+- The idea, with the terms and methods explained on the page itself, so that each page can be read alone.
+- What existing methods lack, what is compared and why.
+- The results, how they compare with the paper, and whether they are plausible. What is not known is marked as unknown.
+- The cost on a small chip, where the method could be used and where not.
+
+Lines marked with a triangle open further detail, such as formulas and conditions. The pages can be read without them.
+
 | Paper | Topic | Folder |
 |---|---|---|
-| UniChirp, IEEE SECON 2026 | LoRa demodulation at very low SNR | [papers/unichirp-secon2026](papers/unichirp-secon2026) |
-| DeRa, ACM MobiCom 2026 | Phase-coherent LoRa decoding, compared with our variant of UniChirp and with NELoRa, a neural receiver | [papers/dera-mobicom2026](papers/dera-mobicom2026) |
-| Low Complexity NN DPD through Feature Selection, arXiv 2607.15441 (2026) | Digital predistortion of power amplifiers, compared with GMP, PNN and MP-DPD | [papers/fsnn-dpd-2026](papers/fsnn-dpd-2026) |
+| UniChirp, IEEE SECON 2026 | LoRa demodulation at very low SNR. A chirp splits into two tones; the receiver predicts their phase offset and adds them in phase | [papers/unichirp-secon2026](papers/unichirp-secon2026) |
+| DeRa, ACM MobiCom 2026 | Phase-coherent LoRa decoding that computes the offset between the two tones from the arrival time. Compared with our variant of UniChirp, which measures it on the preamble ("blue"), and with NELoRa, a neural receiver that removes noise | [papers/dera-mobicom2026](papers/dera-mobicom2026) |
+| Low Complexity NN DPD through Feature Selection, arXiv 2607.15441 (2026) | Digital predistortion (DPD): distorting a signal in advance so that the power amplifier's own distortion cancels. A small network gets only the most useful inputs. Compared with GMP, PNN and MP-DPD | [papers/fsnn-dpd-2026](papers/fsnn-dpd-2026) |
 
 ## Our own proposals
 
@@ -22,14 +31,16 @@ Ideas that go beyond the papers. Each README lists related work and what could n
 
 | Proposal | Topic | Folder |
 |---|---|---|
-| Noise-shaped low-bit DPD | Keeps 8-bit rounding noise out of the adjacent channels; built on OpenDPD | [proposals/dpd-noise-shaping](proposals/dpd-noise-shaping) |
-| Blind interference masking | LoRa reception under interference of unknown type | [proposals/lora-path-mask](proposals/lora-path-mask) |
+| Noise-shaped low-bit DPD | Computes DPD with coarse 8-bit numbers and moves the rounding noise out of the adjacent channels; built on OpenDPD | [proposals/dpd-noise-shaping](proposals/dpd-noise-shaping) |
+| Blind interference masking | LoRa reception under interference of unknown type. Splits the signal into tiles of time and frequency and weakens those with interference | [proposals/lora-path-mask](proposals/lora-path-mask) |
 
 ## Ready for devices
 
+The predistorter that did well for few operations, a polynomial with only the most useful terms ("sparse GMP"), in forms that are easy to build in.
+
 | Port | Topic | Folder |
 |---|---|---|
-| Integer-only DPD in C99 | Sparse GMP predistorter without floating point, bit-exact with its Python reference | [ports/gmp-dpd-c](ports/gmp-dpd-c) |
+| Integer-only DPD in C99 | Sparse GMP predistorter without floating point, small and easy to port, bit-exact with its Python reference | [ports/gmp-dpd-c](ports/gmp-dpd-c) |
 | GNU Radio DPD block | The same predistorter as a block for GNU Radio 3.10, with a demo flowgraph | [ports/gmp-dpd-gnuradio](ports/gmp-dpd-gnuradio) |
 | Sionna DPD blocks | Amplifier models from recordings and the same predistorter as Sionna 2 blocks, tested in a coded OFDM link | [ports/gmp-dpd-sionna](ports/gmp-dpd-sionna) |
 
@@ -74,7 +85,7 @@ pip install -e ".[dev,dpd]"    # adds OpenDPD and PyTorch for the DPD work
 pytest
 ```
 
-Python 3.10 or later; 3.11 for DPD.
+Python 3.10 or later; 3.11 for DPD. The second install is large. If the last line of `pytest` says `passed`, everything works.
 
 ## About
 

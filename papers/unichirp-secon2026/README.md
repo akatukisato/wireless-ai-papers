@@ -27,6 +27,8 @@ UniChirp helps a LoRa receiver read weaker signals by changing only its software
 
 [Where it could be used](#where-it-could-be-used) discusses real settings, needs and limits.
 
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
 | Term | Meaning |
 |---|---|
 | Chirp | A signal whose frequency rises (or falls) steadily; one chirp carries one symbol |
@@ -35,6 +37,10 @@ UniChirp helps a LoRa receiver read weaker signals by changing only its software
 | SNR | Signal power over noise power. At -10 dB the signal is a tenth of the noise |
 | CFO, SFO | Carrier and sampling frequency offset between transmitter and receiver |
 | Preamble | Known chirps at the start of a packet |
+| Payload | The data symbols after the preamble |
+| Dechirping | Multiplying by the reversed chirp, which turns the rising signal into constant tones |
+| Phase | Timing of a wave within its cycle: 0° and 360° are equal, 180° is opposite |
+| Slope, intercept | Rate of change and starting height of the line that predicts the phase between the two tones |
 
 ## The idea
 
@@ -47,6 +53,16 @@ these tones, each as high as its share of the symbol time.
 
 ![How one chirp becomes two peaks, and what adding them does](figures/two_peaks.png)
 
+1. **Received chirp.** The frequency rises and wraps at the top of the band.
+2. **Dechirped.** The rise is cancelled. Because the wrap lowers the frequency by 125 kHz, the parts before and after it
+   become two tones of different frequency.
+3. **FFT.** Two tones give two peaks. Their heights follow the share of the symbol time: 0.5 and 0.5 for a wrap halfway.
+4. **Sum.** Added in phase the peaks give 1; in opposite phase they give 0.
+
+(The colours of this drawing are unrelated to those of the results figures.)
+
+### Why the split exists
+
 The split is not a design goal. Data is carried by the start frequency, every chirp sweeps
 the full bandwidth, and the band is fixed, so every symbol except 0 has to wrap.
 Letting chirps run on instead would take about twice the bandwidth.
@@ -57,15 +73,32 @@ A receiver that samples at exactly BW does see one peak, because the two tones a
 the same bin. But they are then already added with the wrong phase, which cannot be undone.
 Sampling faster keeps them apart so that the phase can be corrected first.
 
+### Why adding helps, and why it can fail
+
 Adding the peaks recovers the energy of the whole symbol, like joining the two halves of a
 torn letter. The transmitted signal, the wrap and the symbol time do not change. For a wrap
 halfway, each peak has height 0.5: added in phase they give 1, in opposite phase 0. Compared
 with using one peak, the signal power is 4 times higher and the noise power 2 times, a gain
 of 3 dB. But the transmitter's phase jump and the timing
 offset rotate one tone against the other, so adding them directly can cancel the signal.
-UniChirp measures that rotation on the preamble, predicts it for each payload symbol
-with a straight line, rotates the second tone back, and adds the two. It also
-low-pass filters the signal before the FFT. Only receiver software changes.
+
+### What UniChirp does
+
+1. **Measure.** The preamble is known, so the rotation between the tones can be measured there.
+2. **Predict.** The rotation changes steadily, so a straight line extends it to each payload symbol.
+3. **Correct and add.** The second tone is rotated back by the prediction, then the tones are added.
+
+It also low-pass filters the signal before the FFT, which removes noise outside the band. Only receiver software
+changes.
+
+<details>
+<summary>Does adding the peaks not add the noise as well?</summary>
+
+It does, but noise is random and does not line up. For a wrap halfway, compared with one peak alone, the signal power grows 4 times and
+the noise power 2 times. The full gain needs the channel filter: without it, noise from outside the band adds up in both peaks,
+and the sum stays 3 dB below the ideal. The noise table in the derivation below covers every wrap position.
+
+</details>
 
 <details>
 <summary>Derivation: the two tones and their phase</summary>
@@ -116,6 +149,10 @@ from outside the band and is already gone. A noise-only run gives powers 0.74 / 
 | 7. Fuse | X₁[h] + X₂[h]·e^(-jφ) | `fuse_coherent` |
 | 8. Decide | Pick the h with the largest magnitude | `fuse_coherent` |
 
+In words: steps 1 and 2 remove what the clocks and the start time have shifted. Step 3 throws away noise the symbol cannot
+contain. Steps 4 and 5 turn each chirp into two peaks. Steps 6 and 7 line the peaks up and add them, and step 8 reads the
+number off the highest result.
+
 Steps 3, 6 and 7 are the paper's contribution. The method in step 1, the filter length
 and decimation in step 3, and how step 6 measures the preamble are choices made here
 (see [Assumptions](#assumptions)).
@@ -164,6 +201,9 @@ cancels and no prediction is needed. But noise in wrong candidates does not canc
 the drawing it grows from 0.33 to 0.60, so a wrong peak is more easily mistaken for the right
 one. (Illustrative arrows.)
 
+- *Strength:* works whatever the phase does.
+- *Weakness:* gives away about 0.5 dB, because it ignores the phase.
+
 ![Magnitude sum](figures/method_magnitude.png)
 
 **Unbounded line fit (orange).** A least-squares line through seven noisy preamble phases,
@@ -171,18 +211,26 @@ extended over the payload; the second tone is rotated back by the prediction bef
 preamble is short and the payload long, so a small slope error grows with distance. Here the
 prediction ends 124° off and the peak height drops from 1 to 0.47.
 
+- *Strength:* needs no knowledge about the clocks.
+- *Weakness:* noise in seven points decides the slope, and the error grows with every symbol.
+
 ![Unbounded line fit](figures/method_fit.png)
 
 **Bounded line fit (green).** The best line among slopes that a ±10 ppm clock can cause. The
 allowed range per chirp grows with chirp length. At SF7 it is so narrow that green matches
 blue; at SF10 it is wide, and here the fit lands on its edge, 52° off.
 
+- *Strength:* removes the largest errors of the unbounded fit.
+- *Weakness:* the bound loosens as chirps get longer, so it helps little at high SF.
+
 ![Bounded line fit](figures/method_bounded.png)
 
 **Slope from CFO (blue).** The clock error is CFO / carrier frequency, and it fixes the slope.
 The preamble phases set only the intercept. Here a CFO of 2341 Hz at 470 MHz is a clock error of
-5.0 ppm, or -1.8° per chirp. The prediction ends 4° off and the height is 1.00. This needs a
-carrier and sampling rate that come from the same clock.
+5.0 ppm, or -1.8° per chirp. The prediction ends 4° off and the height is 1.00.
+
+- *Strength:* the noisy points no longer decide the slope, so the prediction holds for long packets.
+- *Weakness:* needs a carrier and sampling rate that come from the same clock.
 
 ![Slope from CFO](figures/method_clock.png)
 
@@ -206,6 +254,13 @@ With one crystal for carrier and sampling, the clock error is ε = CFO / f_c and
 Averaging on the circle needs no unwrapping, unlike the least-squares fit. A 10 ppm error in ε costs about 12°
 at SF7 and 95° at SF10 over the 25.75 symbols from the preamble centre to the last symbol. That is also the
 range the bounded fit allows, which is why green matches blue at SF7 and not at SF10.
+
+**When this holds**
+
+- *One crystal per device.* If the transmitter or the receiver derives carrier and sampling from different clocks, the difference goes straight into the slope.
+- *No extra frequency offset on the carrier alone*, for example from the coarse tuning step of a synthesiser. A Doppler shift at constant speed is harmless,
+  because it scales frequency and time by the same factor.
+- *A jump φ₀ that is constant within the packet*, since the intercept is measured only on the preamble.
 
 Here ρ = N·SNR = 14.6. Each preamble window holds two half-length tones, so σ_φ ≈ √(2/ρ) = 21°. Extending a
 least-squares line by D symbols gives
@@ -263,7 +318,10 @@ bind receivers that decide several symbols jointly.
 
 </details>
 
-Further left and lower is better. Blue and green nearly overlap, just right of the limit.
+**How to read it:** the horizontal axis is the signal strength, weaker to the left. The vertical axis is the share of
+wrong symbols; 10⁻¹ is one in ten. Further left and lower is better.
+
+Blue and green nearly overlap, just right of the limit.
 Orange loses to the simpler purple. Red levels off near 19 %, because some packets have tones
 that cancel however strong the signal is. The star is the one threshold the paper gives in its text for SF7, 125 kHz. It comes
 from radio hardware, so it is not a like-for-like comparison. [Against the paper](#against-the-paper) explains the gap.
@@ -281,15 +339,17 @@ from radio hardware, so it is not a like-for-like comparison. [Against the paper
 
 The plain sum (classic FFT receiver) never reaches 10 %, because the simulated phase
 jump is uniform over the circle and sometimes cancels the signal. On a transmitter
-with little phase jump it would do much better.
+with little phase jump it would do much better. The 8-phase search tries eight fixed rotations for
+every symbol and keeps the best; it performs like the magnitude sum.
 
 ![Gap to the limit against spreading factor](figures/gap_vs_sf.png)
 
-Closer to zero is better. Blue stays within 0.2 dB at every SF; green falls behind purple from SF10.
+**How to read it:** the vertical axis is the distance to the limit, so closer to zero is better. Blue stays within 0.2 dB at every SF; green falls behind purple from SF10.
 
 ![Symbol error rate against position in the payload](figures/ser_vs_position.png)
 
-A flat line means that long packets do not suffer. Orange degrades with distance from the
+**How to read it:** the horizontal axis is the position of a symbol in the payload, so distance from the preamble grows to
+the right. A flat line means that long packets do not suffer. Orange degrades with distance from the
 preamble, green does so at SF10, and blue stays flat.
 
 <details>
@@ -304,8 +364,17 @@ The gap between purple and blue above is 0.6, 0.5 and 0.3 dB, so not using phase
 \sigma_{\hat\varphi}(d)=\sigma\sqrt{\frac17+\frac{d^2}{28}}
 ```
 
-At SF10, 0.5 dB above the limit (σ ≈ 21°), this gives 28° for the first payload symbol and about 103° for the 20th, or losses of about 0.3 and 4 dB for a wrap in the middle.
+At SF10, 0.5 dB above the limit (σ ≈ 21°), with the loss cos²(δ/2) of a phase error δ for a wrap in the middle:
+
+| Payload symbol | d | Typical error | Loss at that error |
+|---|---|---|---|
+| 1st | about 6.8 | about 28° | about 0.3 dB |
+| 20th | about 25.8 | about 103° | about 4 dB |
+
 Blue keeps only the 1/7 term and stays flat.
+
+**Scatter.** The 10 % points at SF7 rest on several thousand symbols each, but errors caused by failed synchronisation come in bursts within a packet.
+The real scatter is therefore larger than independent errors would suggest.
 
 </details>
 
@@ -321,6 +390,14 @@ Why 3 dB: without the filter, each tone is read over the whole symbol although i
 lasts only part of it, so the sum carries twice the necessary noise. After the filter,
 in-band noise reaches each tone's bin only while that tone is present.
 
+### Is the filter worth 9 dB or 3 dB?
+
+Both numbers are right; they are measured at different points.
+
+- **9 dB** is the noise removed from the waveform. The paper's formula gives this, and we measure 9.2 dB.
+- **3 dB** is the improvement in reading symbols. The FFT already ignores most noise outside the band, so removing it
+  earlier changes little for the decision.
+
 ## Against the paper
 
 *Colours: red, plain sum; purple, magnitude sum; orange, coherent sum with a free line fit to the preamble phases; green, the same with a bounded slope; blue, coherent sum with the slope taken from the CFO.*
@@ -334,7 +411,8 @@ no code by the authors.
 
 ### Number by number
 
-SNR here is over the full 1 MHz, 9.0 dB below the in-band values above. Gains are percentage
+SNR here is over the full 1 MHz, 9.0 dB below the in-band values above. "Depending on the baseline" means that the paper does
+not name what it compares with, so we give the range over plausible choices. Gains are percentage
 points of symbol accuracy.
 
 | Quantity | Paper | Here | Judgement |
@@ -382,6 +460,9 @@ assumes that the paper compares with the plain sum, which it does not say.
 
 ### The paper's SNR covers the full 1 MHz
 
+The amount of noise depends on the bandwidth over which it is counted, so the same signal has different SNR values. Measured
+over LoRa's 125 kHz the number is 9.0 dB higher than over 1 MHz. Two papers can only be compared after this is settled.
+
 The slides give accuracy gains at several settings. A gain cannot exceed the best accuracy that
 theory allows. Read as in-band SNR, all six gains do; read over 1 MHz, none does. (This assumes that
 the percentages are points, not ratios.)
@@ -397,6 +478,8 @@ the percentages are points, not ratios.)
 
 That is 9.03 dB for 1 MHz and 125 kHz. The best possible accuracy is 1 − P_e from the limit above. A gain in accuracy
 cannot exceed the accuracy reached, so any reading with gain > 1 − P_e is ruled out.
+
+The SF7 limit of −11.0 dB in-band becomes −20.0 dB over the full band. Quoting E_s/N₀ instead of SNR would avoid the ambiguity altogether.
 
 </details>
 
@@ -444,12 +527,17 @@ All start from Δφ(t) = φ₀ + 2π(τ₀ − εt).
 | DeRa stage 2 | Same | Same | Coherent across symbols too |
 | Magnitude sum | Unused | Unused | Non-coherent |
 
+The GNU Radio receiver absorbs the computed clock drift by dropping or repeating samples; we found no phase correction between the tones in it.
+
 Fewer parameters taken from noisy phases mean less variance; assuming φ₀ = 0 trades that for a possible bias. Blue, green and orange correspond to a point,
 a ±10 ppm uniform and a flat prior on the slope. A Bayesian estimate with the CFO variance would unify them; we have not tried it.
 
 </details>
 
 ## Implementation cost
+
+What the method would need on a chip. In every column smaller is better: multiplications cost energy, memory costs chip
+area, and the computing time must stay below the symbol time.
 
 125 kHz bandwidth, 1 MHz input. Real multiplications, radix-2 FFT with all twiddles
 counted, 129-tap symmetric filter, 10-bit samples and tables, 16-bit FFT memory. One
@@ -483,6 +571,8 @@ counts from `cost.py`, not synthesis results.
 | 10 bits, FFT 16 | 0.0 | 0.0 | 0.0 |
 | 12 bits | 0.0 | 0.0 | 0.0 |
 | 12 bits, FFT 16 | 0.0 | 0.0 | 0.0 |
+
+**Recommendation:** 8-bit samples with a 16-bit FFT.
 
 "FFT 16" keeps samples, filter taps, chirp and twiddles at the short word length and
 widens only the FFT data path. Eight-bit samples are enough, but an 8-bit FFT is not at
@@ -643,10 +733,18 @@ src/loratk (makes signals and noise) -> unichirp.py (reads them)
   -> explain_methods.py -> figures/
 ```
 
-In `results.json`, the groups are `main` (SF7 in detail), `sf` (each SF), `length` (long
-packets), `osr` (oversampling) and `fixed` (word length). The receivers are `plain`, `magnitude`, `search`, `fit` (unbounded),
-`bounded` and `clock` (slope from CFO). `ser` is the symbol error rate, `threshold` the
-in-band SNR at 10 % and `bound` the theoretical limit.
+Names in `results.json`:
+
+| Name | Meaning |
+|---|---|
+| `main`, `sf`, `length`, `osr`, `fixed` | Experiments: SF7 in detail, each SF, long packets, oversampling, word length |
+| `params` | Signal settings |
+| `snr_db` | In-band SNR |
+| `packets` | Packets sent per SNR |
+| `ser`, `ser_by_position` | Symbol error rate, in total and by payload position |
+| `threshold` | In-band SNR at 10 % symbol error rate |
+| `bound`, `bound_threshold` | Theoretical limit and its 10 % point |
+| `plain`, `magnitude`, `fit`, `bounded`, `clock`, `search` | Receivers: red, purple, orange, green, blue, and the 8-phase search |
 
 ## Run it
 

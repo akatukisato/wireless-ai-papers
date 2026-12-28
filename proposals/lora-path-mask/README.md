@@ -18,27 +18,51 @@ The [UniChirp receiver](../../papers/unichirp-secon2026/README.md) of this repos
 > gives the idea and the results, which cannot be reproduced from this repository alone. The comparison methods and the checks against
 > published papers can be run.
 
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
 ## Background
 
 LoRa is a low-power, long-range radio. Each symbol is a chirp whose start frequency carries the
 data; it rises and wraps from the top of the band to the bottom. The spreading factor (SF, 7 to 12)
-sets its length: higher is slower and reaches further.
+sets its length: higher is slower and reaches further. Typical users are field sensors and water meters.
 
-**The base receiver, "blue".** After dechirping, the parts before and after the wrap appear as two
+### The base receiver, "blue"
+
+After dechirping, the parts before and after the wrap appear as two
 tones. Added in phase they recover the energy of the whole symbol; out of phase they cancel.
 
 ![How one chirp becomes two tones, and what adding them does](../../papers/unichirp-secon2026/figures/two_peaks.png)
 
-The receiver predicts the phase offset between the tones as a straight line over the packet. It takes the slope from
-the clock error, i.e. carrier frequency offset over carrier frequency, and measures the intercept on
-the known preamble. It then rotates one tone back, adds the two, and picks the candidate with the
-largest peak. "Blue" is its colour in the plots of the UniChirp page; it is our variant of that paper's method.
+(The colours of this drawing are unrelated to those of the results figures.)
 
-It has no defence against other transmitters: a strong interferer can produce a higher peak than the
-wanted signal. In the results, "None" is this receiver alone and "Proposed" is the same receiver with
+1. The receiver predicts the phase offset between the tones as a straight line over the packet. The slope comes from
+   the clock error, i.e. carrier frequency offset over carrier frequency; the intercept is measured on
+   the known preamble.
+2. It rotates one tone back and adds the two.
+3. It picks the candidate with the largest peak.
+
+ "Blue" is its colour in the plots of the UniChirp page; it is our variant of that paper's method.
+
+**Why it fails with interference.** It always believes the largest peak. A strong interferer can produce a higher peak than the
+wanted signal, and the receiver then reads the interferer. In the results, "None" is this receiver alone and "Proposed" is the same receiver with
 the masking stage in front.
 
+### Terms used on this page
+
+| Term | Meaning |
+|---|---|
+| Noise | Random background without structure |
+| Interference | The signal of another device, which has a structure |
+| dB | Ratio of powers: 10 dB is 10 times, 20 dB 100 times, 30 dB 1000 times |
+| Tile | A small area of time and frequency, one cell of a spectrogram |
+| Dechirping | Multiplying by the reversed chirp, which turns the wanted signal into constant tones |
+| Preamble | Known chirps at the start of a packet |
+| Packet | Preamble plus data |
+| STFT | Short-time Fourier transform, which produces the tiles |
+
 ## Why existing fixes are not enough
+
+LoRa shares its band with many other devices, and its own signal is weak, so a nearby transmitter easily covers it.
 
 | Existing fix | Works on | Fails on |
 |---|---|---|
@@ -46,11 +70,14 @@ the masking stage in front.
 | Blanking: zero strong moments | Short pulses | Anything that is always on |
 | Rebuild and subtract | Interferers with a known waveform | Unknown interferers |
 
+Each fix suits one kind of interference, but a receiver does not know in advance which kind will arrive.
+
 ## Method
 
 ![Received power and the weights chosen by the receiver](figures/tiles.png)
 
-Top: received power, with the wanted LoRa signal as faint diagonals. Bottom: the weights the receiver chose by itself.
+Time runs to the right and frequency upwards. Top: received power, with the wanted LoRa signal as faint diagonals. Bottom: the weights the receiver chose by itself.
+Blue tiles are ignored and white tiles are used. A chirp crosses many tiles, so it can still be recognised when some are missing.
 
 ```text
 samples -> STFT with 8 tile shapes -> interference map per window
@@ -64,13 +91,35 @@ samples -> STFT with 8 tile shapes -> interference map per window
 3. **Window choice.** Keep the shape with the best estimate of signal kept over noise plus residual interference. "Do nothing" is a candidate.
 4. **Path energy.** Candidate h crosses the map along its own line and keeps a share of its energy. Candidates are compared by the idea of the normalised matched filter.
 
-The weights follow from treating the interference in each tile as Gaussian noise (maximum likelihood). This is an approximation: overlapping
-tiles are not independent, interference is not Gaussian, and its power comes from the same data. Masking comes before dechirping, which would spread a
-narrow interferer over the band.
+**Why several tile shapes?** A steady tone is best isolated by tiles that are long in time and narrow in frequency, a short pulse by the opposite. A
+poorly matched shape removes clean parts as well.
+
+**Can it remove the wanted signal?** A very strong LoRa signal can look like interference. The receiver therefore measures its strength on the preamble
+and tolerates that much. Without interference, very strong signals gave no error at all in 6000 symbols each at SF7 and SF9, at two levels.
+
+<details>
+<summary>The method in technical terms</summary>
+
+- **Weights.** The interference in each tile is treated as Gaussian noise, and the weights follow the idea of maximum likelihood: the stronger the interference, the smaller the weight. Nothing is learned.
+- **Tile shape.** Resolution in time and in frequency cannot both be fine. Several shapes are tried, and the one with the best estimate of signal over residual noise and interference is kept.
+- **Division per candidate.** The idea of the normalised matched filter: it equalises the noise, which differs between candidates after masking.
+- **Order.** Masking comes before dechirping, which would spread a narrow interferer over the band.
+
+**Approximations.** Overlapping tiles are not independent, interference is not Gaussian, and its power comes from the same data. This is therefore not a strict
+maximum-likelihood receiver. The formulas, thresholds and tile sizes are not published.
+
+</details>
 
 ## Results
 
+*"None" is the blue receiver alone: it adds the two tones in phase and does nothing about interference. "Proposed" is the same receiver with the
+masking stage in front.*
+
+### Interference level
+
 ![Symbol error rate against interference level, SF9](figures/ser_vs_interference.png)
+
+**How to read it:** interference grows to the right. The vertical axis is the share of wrong symbols; 10⁻¹ is one in ten. Lower is better.
 
 Some curves hide behind others: blanking lies on "no countermeasure" for the two narrowband cases, and the notch does for pulses and LoRa interferers.
 
@@ -114,7 +163,9 @@ Symbol error rate at SF12, interference 20 dB above in-band noise, SNR 3 dB abov
 | Motion detector (Olympia) | 90.5 % | 32.2 % | 37.4 % | **1.4 %** |
 | Doorbell (Honeywell) | 86.7 % | 24.3 % | 11.4 % | **6.8 %** |
 
-The proposed receiver has the fewest errors for all seven devices. At 10 dB the garage remote is a tie with the notch (1.4 % against 1.3 %) and the other six still favour the proposal. The Bresser station is hardest because its signal is about as wide as the LoRa channel.
+- **Fewest errors for all seven devices**, although the receiver is not told which device it faces.
+- **At 10 dB** the garage remote is a tie with the notch (1.4 % against 1.3 %) and the other six still favour the proposal.
+- **Hardest case:** the Bresser station, because its signal is about as wide as the LoRa channel and most tiles are affected.
 
 With a simulated SF9 packet and the same real interferers, errors at 20 dB are 1.3 % to 32.0 %. The proposal has the fewest errors of the practical methods for every device there too, and beats the `ideal_time` reference.
 
@@ -122,7 +173,7 @@ With a simulated SF9 packet and the same real interferers, errors at 20 dB are 1
 
 ### Extra SNR needed
 
-Extra SNR needed for 10 % symbol errors, relative to the interference-free limit (SF9, 20 dB interference, 3 dB grid, interpolated):
+Extra SNR needed for 10 % symbol errors, relative to the interference-free limit (SF9, 20 dB interference, 3 dB grid, interpolated). Closer to zero is better; 10 dB means a ten times stronger signal is needed:
 
 | Interferer | None | Best existing idea | **Proposed** |
 |---|---|---|---|
@@ -134,20 +185,31 @@ Extra SNR needed for 10 % symbol errors, relative to the interference-free limit
 
 SF7 and SF12 follow the same pattern except where the table above shows otherwise; all numbers are in `results/results.json`.
 
-**Comparison methods.** They are our own short versions of published ideas, not the authors' code.
+### Comparison methods
+
+They are our own short versions of published ideas, not the authors' code.
 
 | Method | What it does | Why it is here |
 |---|---|---|
+| None | The blue receiver alone | Shows how large the problem is |
 | Notch | Zeroes strong bins of a whole-packet FFT and their 50 neighbours on each side | Classic remedy for steady signals |
 | Blanking | Zeroes moments above 3 times the quieter quarter of the packet | Classic remedy for pulses |
 | Subtract | Dechirps with the interferer's slope, removes the strongest tone of each short segment, after [Zhang et al.](https://arxiv.org/abs/2204.06803) | The dedicated method for other-SF LoRa |
 | `ideal_time` (results only) | Best time-only weights, given the true interference power; 9.4 dB for the FSK bursts | Stands in for methods that keep the clean moments of a symbol, such as [PSR](https://arxiv.org/abs/2109.03488), at their best |
+| **Proposed** | Weakens the tiles with interference, reads with the blue receiver, and divides each candidate by what is left on its path | The subject of this page |
 
 <details>
 <summary>Predicting the loss without mitigation</summary>
 
 After dechirping, a steady tone I times the noise spreads over all N bins with nearly equal magnitude. That is kinder than Gaussian noise, whose largest of 512 bins is about ln 512 ≈ 6 times its mean power.
-A decision-level simulation at SF9 with 20 dB interference needs 15.7 dB more SNR for constant magnitude and 20.0 dB for Gaussian. The full receiver needs 15.6 dB.
+A decision-level simulation at SF9 gives the extra SNR needed for 10 % errors:
+
+| Interference | If it were Gaussian | Constant magnitude | Full receiver, steady tone |
+|---|---|---|---|
+| 10 dB | 10.4 dB | 7.5 dB | not in the table above |
+| 20 dB | 20.0 dB | 15.7 dB | 15.6 dB |
+
+**With the proposal,** a steady tone shares its tiles with the chirp only briefly. Masking removes between a few hundredths and a few thousandths of the band, which costs about 0.1 dB, as measured.
 
 With 2000 symbols per condition, 95 % intervals are about ±0.4 points at 1 % and ±1.3 points at 10 % if errors were independent. Errors cluster per packet, so real intervals are wider. All methods see the same packets, which makes their order more reliable than single values.
 
@@ -169,6 +231,8 @@ With 2000 symbols per condition, 95 % intervals are about ±0.4 points at 1 % an
 | Narrowband, 10 dB | 21.3 / 22.0 dB | 27.9 / 28.5 dB |
 | White noise, 0 dB | 5.0 / 4.5 dB | 11.3 / 12.5 dB |
 | White noise, 10 dB | 16.0 / 15.5 dB | 21.7 / 22.5 dB |
+
+The closer the dots lie to the lines, the better the agreement.
 
 **Credible.** All eight limits agree within 1.2 dB. We step in 0.5 dB, and a limit set by the first error in 10,000 varies from run to run. Our narrowband signal is 488 bit/s FSK, close to but not the same as the paper's 600 Hz GMSK.
 
@@ -218,8 +282,14 @@ There is no paper to compare it with. Three things support it: it never beats th
 <details>
 <summary>What masking costs, and why step 4 adds little</summary>
 
-If a share E of the chirp's path survives and the interference is removed completely, the loss is −10·log₁₀E: 3 dB for half,
-6 dB for a quarter. Every candidate sweeps the whole band once, so a steady tone leaves all of them nearly the same share, and
+If a share E of the chirp's path survives and the interference is removed completely, the SNR falls to E times its value:
+
+```math
+\mathrm{loss}=-10\log_{10}E\ \ [\mathrm{dB}]
+```
+
+That is 3 dB for half and 6 dB for a quarter. E stays near 1 for interference that fills only part of the band or of the time, and becomes small for
+interference as wide and as long as the packet. Every candidate sweeps the whole band once, so a steady tone leaves all of them nearly the same share, and
 dividing changes nothing. It matters only for interference confined in both time and frequency. In a same-SF collision the interferer lies
 exactly on the path of a wrong candidate; masking it makes that share small, and the division then lifts its noise. We
 believe this is why step 4 hurts there, but did not test it separately.
@@ -256,14 +326,15 @@ We found no LoRa work combining (a) untrained, type-blind tile weights, (b) wind
 | r − ĵ | Cancellation | Unknown waveforms, errors in the estimate |
 | Division per candidate | **Step 4**, normalised matched filter | No gain when all candidates keep the same share |
 
-w(f) and w(t) are special cases of w(t, f). Masking also removes the wanted signal in a tile, while accurate subtraction keeps it. This fits subtraction winning at 0 to 10 dB and masking at higher levels.
+w(f) and w(t) are special cases of w(t, f). Masking also removes the wanted signal in a tile, while accurate subtraction keeps it. This fits subtraction winning at 0 to 10 dB and masking at higher levels, because the residue of a subtraction grows with the interferer.
+Pulses are still handled slightly better by blanking, probably because of errors in the thresholds and in the score that picks the shape. Whether learned masks cope better with unknown interference was not compared.
 What might be new is only combining rows 3 and 5 for LoRa without training.
 
 </details>
 
 ## Implementation cost
 
-Analytic counts, not measurements. Divisions and additions are not counted.
+What the method would need on a chip. Analytic counts, not measurements. Divisions and additions are not counted.
 
 | Receiver (input at 2 x BW) | SF | Real mult. per sample | Signal and map memory, whole packet (KiB) |
 |---|---|---|---|
@@ -274,7 +345,11 @@ Analytic counts, not measurements. Divisions and additions are not counted.
 | All 8 tile shapes | 12 | 1140 | 1573 |
 | 3 tile shapes | 12 | 493 | 1573 |
 
-About 280 million multiplications per second with all shapes: a job for a mains-powered gateway, not a battery device. Three shapes cost less than half and lose most on pulses at 10 dB (4.6 % to 9.2 % errors). Latency is at least the packet length: about 0.03 s at SF7 and 1 s at SF12 for 20 symbols.
+- **Multiplications:** about 280 million per second with all shapes, a job for a mains-powered gateway, not a battery device.
+- **Three shapes** cost less than half. Pulses at 10 dB suffer most (4.6 % to 9.2 % errors); LoRa of another SF at 30 dB goes from 10.2 % to 12.1 %, and the steady tone does not change.
+- **Latency:** at least the packet length, about 0.03 s at SF7 and 1 s at SF12 for 20 symbols.
+
+### Coarser arithmetic
 
 Symbol error rate at SF9 with samples, tiles and weights rounded (FFT internals stay in floating point):
 
@@ -300,13 +375,22 @@ above the noise, the standard deviation of noise-only tiles (per rail) is then
 | Long | 0.17 LSB | 0.67 LSB | 2.7 LSB |
 
 (Computed for a tone plus white noise.) Longer windows isolate the tone better but need more dynamic range. At 8 bits the noise,
-and the LoRa signal below it, mostly round to zero. Interference from another SF is not concentrated in one tile, so it survives 8 bits.
+and the LoRa signal below it, mostly round to zero. At 20 dB the tone has about a third of that amplitude, so 8 bits just suffice. Interference from another SF is not concentrated in one tile, so it survives 8 bits. Possible remedies are an
+exponent per tile (floating point) or a filter that removes the strongest tone first.
 
 </details>
 
 ## Where it might help
 
-Untested expectations: dense LoRa areas with strong nearby devices on other spreading factors; bands shared with narrowband meters or FSK devices; sites with switching noise, where simple blanking may already be enough.
+These are expectations, not tests.
+
+| Situation | Fit | Reason |
+|---|---|---|
+| Dense LoRa areas with strong nearby devices on other SFs | Good | They cover distant devices, and masking separates them |
+| Bands shared with narrowband meters or FSK devices | Good | Their signals occupy few tiles |
+| Near motors and switching power supplies | Depends | Simple blanking may already be enough |
+| Collisions of LoRa with the same SF | Poor | Same shape as the wanted signal |
+| Battery-powered receivers | Poor | Too many multiplications |
 
 ## Files
 

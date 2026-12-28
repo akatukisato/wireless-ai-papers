@@ -31,6 +31,20 @@ cancels. The paper feeds a small neural network only a few selected features ins
 - **OpenDPD supplies recordings, amplifier models, metrics and cost rules.** We only add the methods it
   does not have, so our numbers stand next to its published table.
 
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
+| Term | Meaning |
+|---|---|
+| Feature, term | One input of a network, or one product in a polynomial, e.g. signal × envelope² |
+| ACLR | Power leaked into the adjacent channel. The worse side counts |
+| EVM | Error of the received constellation points |
+| Inverse NMSE | How accurately the inverse of the amplifier was fitted |
+| FLOPs | Operations per sample by the counting rules of the paper's Table I |
+| Amplifier model | A program fitted to a recording, which distorts like the recorded amplifier |
+| GRU | A small recurrent network that carries a memory from sample to sample |
+
+All dB scores here are better when more negative. 10 dB less means a tenth of the power.
+
 
 ## The problem with existing methods
 
@@ -44,9 +58,16 @@ points (EVM). Digital predistortion (DPD) distorts the signal the opposite way f
 simulation; the grey bands are the adjacent channels.*
 
 DPD runs on every sample, hundreds of millions of times per second, so operations per sample
-decide the power bill. Polynomial models (MP, GMP) grow quickly with memory and order. The
-phase-normalized network (PNN) feeds every delayed sample to the network, so its first layer is
-large.
+decide the power bill.
+
+| Existing approach | Strength | Weakness |
+|---|---|---|
+| MP | Simplest; coefficients by least squares | Ignores products with neighbouring envelopes, so accuracy is limited |
+| GMP | Adds those products; common industrial starting point | Grows quickly with memory and order |
+| PNN | Flexible shapes with few neurons | Feeds every delayed sample to the network, so its first layer is large |
+| Recurrent networks (MP-DPD) | Compact memory, and trained for integers | The state is rewritten at every sample, which is hard to parallelise |
+
+The paper's answer is to keep the network but give it only the inputs that matter.
 
 <details>
 <summary>Why distortion leaks, in complex baseband</summary>
@@ -79,17 +100,27 @@ signal once per term, PNN and FSNN remove and restore the phase, and GainNet's n
 | GainNet | A network sees envelopes only and outputs complex gains for delayed samples | A network without phase normalization, which is patented |
 | MP-DPD | 502-weight GRU trained with integer rounding in the loop | The public low-precision baseline |
 
-The paper's pipeline: (1) build features w(n−l)·\|z(n−m)\|^p over 200 samples, (2) LASSO keeps
-about 2000, (3) MRMR ranks them by relevance minus redundancy, (4) a small network is trained on
-the first few dozen. Steps 1 to 3 run once, offline. MRMR compares features in pairs. OMP adds
-the feature that best explains the *remaining* error; it is a classic method and has been used
+**The paper's pipeline**
+
+1. **Build features.** Signals and envelopes of the past 200 samples are combined to w(n−l)·\|z(n−m)\|^p, where w is the
+   phase-normalized signal.
+2. **LASSO** fits the target with a penalty on every coefficient used. Useless features get the coefficient 0, and about 2000
+   remain.
+3. **MRMR** ranks these by relevance to the target minus similarity to the features already chosen.
+4. **Train** a small network on the first few dozen.
+
+Steps 1 to 3 run once, offline. In use, only the chosen features are computed.
+
+**How OMP differs.** MRMR compares features in pairs and does not see what the chosen set as a whole still lacks. OMP adds
+the feature that best explains the *remaining* error. It is a classic method, not a new one, and has been used
 for DPD before ([Becerra et al., 2018](https://researchgate.net/publication/325983655_A_Doubly_Orthogonal_Matching_Pursuit_Algorithm_for_Sparse_Predistortion_of_Power_Amplifiers)).
 
 Sizes in the tables: MP (5, 4) means envelope powers 0 to 4 at 4 delays. The first two numbers of a GMP mean
-the same, the other four set the reach of its cross terms.
+the same, the other four set the reach of its cross terms. "30 terms" of a sparse GMP are 30 products. "12 delays, 8 units" of a
+network are 12 past samples and 8 neurons; "40 features, 6 units" are 40 chosen inputs and 6 neurons.
 
 <details>
-<summary>Formulas: structures and selection rules</summary>
+<summary>Formulas: the structures</summary>
 
 With a(n) = \|z(n)\| and θ(n) the phase of z(n):
 
@@ -104,7 +135,13 @@ With a(n) = \|z(n)\| and θ(n) the phase of z(n):
 
 FSNN replaces the inputs of PNN by selected products. GMP (5, 14, 3, 12, 3, 2) has 5·14 + 3·12·(3+2) = 250 complex terms.
 The sparse GMP picks from z(n−q)·a(n−m)^k: 20 for k = 0 plus 6·20·20 for k = 1 to 6, together 2420, all causal.
-The FSNN candidates are 2M + 4M + 2M·4M = 321,200 for M = 200 and four powers.
+The FSNN candidates are 2M + 4M + 2M·4M = 321,200 for M = 200 and four powers: 400 phase-normalized signals, 800 envelope powers and their 320,000 products.
+GMP is linear in its coefficients, so one least-squares solution gives them. GainNet can also be read as an FIR filter whose taps depend on the level.
+
+</details>
+
+<details>
+<summary>Formulas: LASSO, MRMR and OMP</summary>
 
 ```math
 \begin{aligned}
@@ -116,6 +153,8 @@ The FSNN candidates are 2M + 4M + 2M·4M = 321,200 for M = 200 and four powers.
 
 t is the wanted correction (x − z)e^(−jθ). Our OMP also projects the candidates (orthogonal least squares), so each step maximises the
 actual drop in squared error. MRMR cannot see features that help only in combination, which are common among correlated delayed samples.
+
+I is the mutual information, counted in 16 bins. It also captures nonlinear relations, which could favour MRMR when the network can use them; we saw no such benefit here.
 
 </details>
 
@@ -148,6 +187,13 @@ our predistorters in OpenDPD at run time; no OpenDPD file is changed.
 | Cost | The paper's Table I FLOPs; OpenDPD's multiplications and additions; stored words; look-ahead |
 | Integers | Inputs, coefficients, products and output rounded to 12, 10 and 8 bits |
 
+| Yardstick | What it tells |
+|---|---|
+| Inverse NMSE | How well the inverse was fitted, over all frequencies. Used for "operations at equal accuracy" |
+| ACLR | How much neighbours are disturbed |
+| EVM, in-band error | How much the wanted signal itself is wrong |
+| Operations, words | What the method costs per sample, and what it must store |
+
 OpenDPD's published 500-parameter GMP row is
 reproduced to three decimals (ACLR −46.246, EVM −47.546, NMSE −36.998 dB).
 
@@ -158,10 +204,16 @@ amplifier, not into an amplifier.
 <summary>Formulas: training, metrics and score</summary>
 
 Indirect learning fits a post-inverse G from z = y/g to x and uses it as u = G{x}. This is exact only if an exact inverse exists;
-noise on y biases the coefficients, and x peaks higher than z. Networks are updated by Levenberg-Marquardt:
+noise on y biases the coefficients, and x peaks higher than z. Direct learning through an amplifier model could reduce leakage itself;
+we stay with the paper's choice. Networks are updated by Levenberg-Marquardt:
 
 ```math
 \delta=\bigl(J^{\mathsf T}J+\mu I+\lambda\,\mathrm{diag}(J^{\mathsf T}J+\mu I)\bigr)^{-1}\bigl(J^{\mathsf T}e-\mu w\bigr)
+```
+
+```math
+\mathrm{NMSE}=10\log_{10}\frac{\sum\lvert\hat x-x\rvert^2}{\sum\lvert x\rvert^2},\qquad
+\mathrm{ACLR}=\max_{\text{left, right}}10\log_{10}\frac{P_{\mathrm{adjacent}}}{P_{\mathrm{carrier}}}
 ```
 
 OpenDPD's score, with Q the mean improvement of EVM and ACLR in dB, P the parameters and OPs the multiplications plus additions:
@@ -169,6 +221,8 @@ OpenDPD's score, with Q the mean improvement of EVM and ACLR in dB, P the parame
 ```math
 \mathrm{FoM}=Q-5\log_{10}\frac{P}{1000}-5\log_{10}\frac{\mathrm{OPs}}{2000}
 ```
+
+For the sparse GMP with 30 terms this is 23.6 + 6.1 + 4.3 = 34.0. Halving both operations and parameters earns 3 dB, which is why the score favours small designs.
 
 </details>
 
@@ -178,6 +232,8 @@ OpenDPD's score, with Q the mean improvement of EVM and ACLR in dB, P the parame
 past sample. GainNet sees envelopes only. MP, GMP and sparse GMP are polynomials without a network.*
 
 ![Operations against inverse NMSE](figures/inverse.png)
+
+**How to read it:** lower left is better, meaning few operations and an accurate inverse.
 
 | Method | A: FLOPs at −38 dB | vs PNN | B: FLOPs at −35 dB | vs PNN |
 |---|---|---|---|---|
@@ -189,7 +245,7 @@ past sample. GainNet sees envelopes only. MP, GMP and sparse GMP are polynomials
 | GMP | 1706 | +190% | 523 | +77% |
 | FSNN-MRMR (paper) | not reached | – | not reached | – |
 
-FLOPs are read on straight lines between the measured sizes.
+FLOPs are read on straight lines between the measured sizes. A negative percentage means fewer operations than PNN.
 
 - **Amplifier A:** the sparse GMP is cheapest, without any network. FSNN with OMP ranking also
   beats PNN, which confirms the paper's idea that selecting features saves operations. With the
@@ -211,7 +267,12 @@ so the first two still had model error left. Whether GainNet has reached the lim
 
 ## Results: leakage and constellation error
 
+*FSNN is the paper's network on selected features, ranked by MRMR (paper) or OMP (ours). PNN gets every
+past sample. GainNet sees envelopes only. MP, GMP and sparse GMP are polynomials without a network.*
+
 ![ACLR against operations](figures/aclr.png)
+
+**How to read it:** lower is better. The dotted line is the leakage without DPD.
 
 **Amplifier A**
 
@@ -245,10 +306,13 @@ so the first two still had model error left. Whether GainNet has reached the lim
 
 All methods except FSNN-MRMR are equal on amplifier B (−35.3 to −36.7 dB). The input signal
 itself has −38.3 dB, and the amplifier model is of limited accuracy, so small differences there
-mean nothing. On A, small PNNs leak little although their inverse is poor: their error stays in
+mean nothing. FSNN-MRMR hardly improves on no DPD there.
+
+**Why the order differs from the previous section.** That section measures how well the inverse is fitted, this one what
+comes out of the amplifier. On A, small PNNs leak little although their inverse is poor: their error stays in
 band, as EVM shows.
 
-Training on the measured recording instead of the amplifier model's output changes the ACLR of the
+**Does the training data matter?** Training on the measured recording instead of the amplifier model's output changes the ACLR of the
 designs above by at most 1.5 dB, so the conclusions do not depend on that choice.
 
 <details>
@@ -265,10 +329,13 @@ Designs here are fitted to and scored on the same amplifier model, which can fla
 
 ![Number of features against accuracy](figures/selection.png)
 
-Both curves start from the same 2000 LASSO survivors. MRMR scores each feature on its own and
+Both curves start from the same 2000 LASSO survivors, so the ranking alone makes the difference. MRMR scores each feature on its own and
 in pairs, so features that help only in combination come late.
 
 ## Implementation cost
+
+What each method would need on a chip, and how much leakage it gives away with coarse integers. MP-DPD is a small
+recurrent network (GRU) trained with rounding in the loop.
 
 | Method | Size | Mult. | Add | Words | Look-ahead | Float | 12 bit | 10 bit | 8 bit |
 |---|---|---|---|---|---|---|---|---|---|
@@ -295,7 +362,8 @@ sample are about 160 billion per second.
 - **12 bits** cost under 1 dB, except for FSNN-MRMR.
 - **10 bits** cost up to 3 dB for the sparse GMP, PNN, GainNet and FSNN-OMP.
 - **8 bits** bring all of these to −35 to −42 dB, whatever they reached in floating point:
-  rounding noise becomes the common limit. The 500-parameter GMP loses 14 dB.
+  rounding noise becomes the common limit. The 500-parameter GMP loses 14 dB, because many small rounding errors
+  add up.
 - FSNN-MRMR can become worse than no DPD in integers, probably because large weights cancel;
   this was not studied further.
 - MP-DPD, trained with rounding in the loop, loses 9 dB at 8 bits. Its paper reports 8 to 10 dB
@@ -393,6 +461,9 @@ larger networks hide the effect is **unknown**. The authors' code or data would 
 
 ![Our designs among OpenDPD's](figures/arena.png)
 
+**How to read it:** upper left is better, meaning few operations and a large improvement. Grey points are OpenDPD's
+published designs.
+
 | Design | Size | Weights | Operations | Quality (dB) | FoM (dB) |
 |---|---|---|---|---|---|
 | Sparse GMP | 30 terms | 60 | 281 | 23.6 | 34.0 |
@@ -428,6 +499,10 @@ weights and operations.
 | Level-dependent filters | GainNet | Iterative training |
 
 The paper combines the second and third lines. Its fair rivals are thus the network with all inputs *and* a polynomial with selected terms, which is why the sparse GMP is included.
+
+GMP has one least-squares solution, which also makes updates in operation easy. Networks can represent more shapes with the same number of operations, but the result depends on the starting values,
+hence the median of three seeds.
+
 The table orders the methods read or run here and is not a survey.
 
 </details>

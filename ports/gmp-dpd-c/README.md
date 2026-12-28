@@ -12,21 +12,33 @@ A digital predistorter in portable C99 that uses integers only: no floating poin
 - **Speed:** about 50 (30 terms) to 100 (12 terms) million samples per second on one PC core with clang,
   about half with gcc. Amplifier A was recorded at 983 MS/s, so wideband signals still need an FPGA or ASIC.
 
-Scores are **simulations** with amplifier models of real recordings.
+Scores are **simulations** with amplifier models of real recordings. No microcontroller was run; only the size of the
+compiled code was measured.
+
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
 
 ## Background
 
-A power amplifier distorts strong signals, which leaks power into neighbouring channels (measured as
-ACLR; more negative is better). Digital predistortion (DPD) distorts the signal the opposite way first.
+### Digital predistortion (DPD)
+
+The power amplifier in a radio transmitter distorts strong signals more than weak ones. This widens the spectrum and
+leaks power into neighbouring channels, where it disturbs other users. DPD computes the distortion in advance and
+applies the opposite one to the signal, so that the two cancel at the amplifier output. It runs on every sample, which
+is why the cost per sample matters.
 
 ![Distortion and repair](../../papers/fsnn-dpd-2026/figures/problem.png)
 
 *Left: a recorded amplifier. Right: simulated output spectrum with and without DPD; grey bands are the adjacent channels.*
 
-A GMP sums many products "signal × envelope^k", with present and past samples, each
-with its own coefficient. The *sparse* GMP keeps only the most useful of 2420 candidate terms, picked
+### The sparse GMP
+
+A generalized memory polynomial (GMP) sums many products "signal × envelope^k", with present and past samples, each
+with its own coefficient. The past samples are needed because an amplifier has memory: its output also depends on what
+was sent shortly before. The *sparse* GMP keeps only the most useful of 2420 candidate terms, picked
 one at a time by how much of the remaining error they explain (orthogonal matching pursuit). "30 terms"
-means 30 such products. It is not a neural network.
+means 30 such products: more terms are usually more accurate and always cost more. It is not a neural network. In our
+[comparison](../../papers/fsnn-dpd-2026) with small neural networks it reached a given accuracy with the fewest operations
+on both amplifiers at the targets tested, which is why it was chosen here.
 
 Amplifiers A (200 MHz signal) and B (160 MHz) are two public recordings shipped with OpenDPD. Scores
 use models of them, not the devices.
@@ -35,7 +47,20 @@ use models of them, not the devices.
 the error out of the adjacent channels and raises it elsewhere. **Its code is not published**; the "shaped" rows below are for
 comparison and cannot be reproduced from this repository alone.
 
-## Why
+### Terms used on this page
+
+| Term | Meaning |
+|---|---|
+| ACLR | Adjacent-channel leakage ratio: power leaked into the next channel, relative to a wanted carrier. The worse side counts |
+| In-band error | Error of the wanted signal itself, inside its own band |
+| Far leakage | The strongest leakage beyond the adjacent channels |
+| dB | All scores here are better when more negative. 10 dB less means a tenth of the power |
+| Word length (bits) | Fineness of the arithmetic: 256 levels at 8 bits, 4096 at 12 bits |
+| Rounding error | The small difference left when a value is moved to the nearest level |
+| Amplifier model | A program fitted to a recording, which distorts like the recorded amplifier |
+| Design | The coefficients, delays and scales fitted to one amplifier, stored in `gmp_design.h` |
+
+## Why integers and C
 
 | Before | Weakness | Here |
 |---|---|---|
@@ -52,6 +77,14 @@ comparison and cannot be reproduced from this repository alone.
 3. Each distinct product signal × envelope^k, rounded once, stored, and only read back for older samples.
 4. Coefficient × product, summed exactly.
 5. One final rounding and a circular limiter at the peak of the recording.
+
+Three decisions make this suitable for small hardware:
+
+- **Shifts instead of divisions.** Every scale is a power of two.
+- **Overflow is excluded beforehand.** The exporter computes the largest sum that can occur and picks the accumulator
+  width from it. Nothing has to be checked at run time.
+- **Block processing is optional.** Computing 64 samples together is faster on a PC; computing one at a time needs the
+  least memory and adds no waiting. Both give the same output.
 
 All scales are powers of two; the only division is in the limiter. The exporter computes the worst-case
 sum and picks 32- or 64-bit accumulators. `DPD_BLOCK` sets how many samples are processed together
@@ -71,11 +104,19 @@ u(n)&=\mathrm{sat}_b\,\Bigl[\sum_j w_j\,p_{i(j)}(n-q_j)\Bigr]_S
 \end{aligned}
 ```
 
+| Value | Format | How it is chosen |
+|---|---|---|
+| Signal x | Q0.F, 1.0 = 2^F | 16-bit input rounded to b bits |
+| Envelope a and its powers a_k | 0 to 2^F | Clipped at 1.0 |
+| Product p_i | Scale multiplied by 2^(−g_i) | From its peak on the training signal, to use as many of the b bits as possible |
+| Coefficient w_j | One common scale 2^(−S) | Largest S for which the largest coefficient still fits b bits |
+
 - The gain 2^(g_i) of each product comes from its peak on the training signal; S is the largest shift for which all coefficients fit.
 - The sum is bounded by 2^F·Σ(|w_I| + |w_Q|). For amplifier A at 12 bits with 30 terms this needs 27 bits, a product 24, so `int32_t` is enough.
 - Terms with equal k and equal delay difference share one product: 30 terms need 17 products.
 - The square root is found bit by bit without branches, then rounded using the remainder.
-- Right-shifting negative numbers is implementation-defined in C99, so the sign is removed before each shift.
+- Right-shifting negative numbers is implementation-defined in C99, so the sign is removed before each shift and restored
+  afterwards. Every compiler therefore gives the same result.
 
 </details>
 
@@ -83,7 +124,10 @@ u(n)&=\mathrm{sat}_b\,\Bigl[\sum_j w_j\,p_{i(j)}(n-q_j)\Bigr]_S
 
 ![Leakage against bits](figures/leakage.png)
 
-The two panels have different vertical scales. Lower is better throughout.
+**How to read it:** the closer a point lies to the dotted floating-point line, the less the integers cost. Lower is better
+throughout. The two panels have different vertical scales; the differences on amplifier B are only about 1 dB.
+
+"C program" says whether the C output equals the Python integer reference in every sample.
 
 | Amplifier | Terms | Arithmetic | ACLR (dB) | In-band error (dB) | Far leakage (dB) | C program |
 |---|---|---|---|---|---|---|
@@ -108,8 +152,10 @@ The two panels have different vertical scales. Lower is better throughout.
 | B | 30 | 8-bit integer | −34.0 | −31.0 | −34.9 | identical |
 | B | 30 | 8-bit integer, shaped | −34.6 | −30.8 | −33.9 | identical |
 
-At 10 bits the in-band error grows by up to 3 dB. At 8 bits the 30-term design loses 7 dB on amplifier A; shaping recovers 5 dB of it but raises the far
-leakage. On amplifier B 12 terms beat 30.
+- **12 bits are practically as good as floating point** in leakage.
+- **At 10 bits** leakage grows by up to about 1 dB and the in-band error by up to 3 dB.
+- **At 8 bits** the 30-term design loses 7 dB on amplifier A. Shaping recovers 5 dB of it but raises the far leakage.
+- **On amplifier B 12 terms beat 30**, so the smaller design is enough there.
 
 <details>
 <summary>Predicting loss from word length</summary>
@@ -120,7 +166,16 @@ With L₀ the floating-point leakage and R₈ the 8-bit rounding error,
 L_b=10\log_{10}\Bigl(10^{L_0/10}+10^{(R_8-6.02(b-8))/10}\Bigr)
 ```
 
-For A with 30 terms (L₀ = −48.2, R₈ = −42.8 dB) this gives −41.7, −47.3 and −48.1 dB at 8, 10 and 12 bits, against −41.3, −47.0 and −48.1 dB measured. A loss of 0.4 dB needs about 11 bits.
+Each extra bit lowers the rounding power by 6.02 dB. For A with 30 terms (L₀ = −48.2, R₈ = −42.8 dB, the latter from an emulation in floating point):
+
+| Bits | Predicted | This version |
+|---|---|---|
+| 8 | −41.7 dB | −41.3 dB |
+| 10 | −47.3 dB | −47.0 dB |
+| 12 | −48.1 dB | −48.1 dB |
+
+The agreement within 0.4 dB shows that rounding explains nearly all of the loss; no harm from overflow or clipping is visible.
+As a rule of thumb, rounding noise 10 dB below the floating-point leakage costs about 0.4 dB. For A with 30 terms this needs about 11 bits.
 
 Leakage and in-band error have different causes. Error at the DPD output, 8 bits, 30 terms, relative to the mean carrier (floating-point emulation):
 
@@ -154,9 +209,11 @@ Coefficient errors do not change with time and mostly stay inside the signal's b
 | B | 30 | 8 | 165 / 120 | 1168 bits | 20 | 51 | 107 | 870 / 1880 |
 | B | 30 | 8, shaped | 165 / 120 + shaping adds | 2428 bits | 481 | 449 | 578 | 1358 / 2552 |
 
-Operations follow OpenDPD's counting. "Smallest memory" is coefficients plus delay lines in dedicated
-hardware. Times: one core of Intel(R) Xeon(R) Processor @ 2.30GHz, `-O3 -march=native`. Cortex-M4: `-Os`, `DPD_BLOCK=1`.
-No look-ahead; with blocks of 64 the latency is the block.
+- **Mult. / add:** real operations per sample, by OpenDPD's counting.
+- **Smallest memory:** coefficients plus delay lines, as needed in dedicated hardware.
+- **Time:** one core of Intel(R) Xeon(R) Processor @ 2.30GHz, `-O3 -march=native`, in blocks of 64 unless stated.
+- **Cortex-M4 bytes:** compiled with `-Os` and `DPD_BLOCK=1`. The code was not run on a microcontroller.
+- **Latency:** no look-ahead. With blocks of 64, the latency is the time to fill the block.
 
 **Shaping is slow in software**: its feedback cannot be vectorized and costs 8 to 24 times the time. Since 8 and
 10 bits run equally fast on a CPU, plain rounding at 10 bits or more is the better choice there. Shaping
@@ -181,18 +238,30 @@ At 983 MS/s one sample lasts 1.02 ns. At 20 ns per sample that is about 20 such 
 This is a port, not a paper reproduction, so the reference is an emulation in floating point (8 bits, amplifier A,
 30 terms): −41.4 dB emulated and −41.3 dB with integers for plain rounding, −46.2 and −46.0 dB with shaping. **We judge it
 valid**: two independent formulations agree within 0.2 dB, C and Python agree in every bit, and the
-address and undefined-behaviour sanitizers find nothing. Behaviour with a real amplifier or on a real
+address and undefined-behaviour sanitizers find nothing.
+
+| 8 bits, amplifier A, 30 terms | Emulation | Real integers | Verdict |
+|---|---|---|---|
+| Plain rounding | −41.4 dB | −41.3 dB | Practically equal |
+| Shaped rounding | −46.2 dB | −46.0 dB | Practically equal |
+
+Behaviour with a real amplifier or on a real
 microcontroller is **unknown**.
 
 ## Where it could be used (expectation, untested)
 
-SDR experiments up to tens of MS/s on one core; a golden model for checking an FPGA design; very narrowband
-signals on a microcontroller. Not a 200 MHz base station on a CPU.
+| Situation | Fit | Reason |
+|---|---|---|
+| SDR experiments on a PC | Likely good | One core handles tens of MS/s |
+| Reference ("golden model") for an FPGA design | Likely good | The integer output is fully defined, so a circuit can be checked bit by bit |
+| Small microcontroller | Very narrowband signals only | The code is small, but each sample needs hundreds of operations |
+| 200 MHz base station on a CPU | Poor | Needs about a billion samples per second |
 
 ## Files
 
 | File | What it does | 日本語 |
 |---|---|---|
+| `README.md`, `README.ja.md` | This guide | 説明書 |
 | `run_experiments.py` | Scores, bit comparison, timing, code size | 成績、答え合わせ、速さ、大きさを調べる |
 | `make_figures.py` | Figures | 図を描く |
 | `results.json` | Results | 調べた結果 |
@@ -218,7 +287,7 @@ dpd_reset(&state);              /* once */
 dpd_run(&state, in, out, n);    /* for every n samples */
 ```
 
-Input 32768 and output 2^(DPD_BITS-1) stand for 1.0. **The ready-made designs fit the two recorded amplifiers
+Input 32768 and output 2^(DPD_BITS-1), for example 2048 at 12 bits, stand for 1.0. **The ready-made designs fit the two recorded amplifiers
 only**; fit your own coefficients for yours and export them:
 
 ```python
@@ -226,8 +295,15 @@ from dpdtk.integer import IntegerGMP
 IntegerGMP(model, bits=12).export("my_dpd")   # model: a fitted SparseGMP
 ```
 
-To redo the results: `pip install -e ".[dev,dpd]"`, then `python run_experiments.py` (about 2 minutes, needs gcc or
-clang), `python make_figures.py` and `pytest` in this folder.
+To redo the results, from the repository root:
+
+```sh
+pip install -e ".[dev,dpd]"
+cd ports/gmp-dpd-c
+python run_experiments.py   # about 2 minutes, needs gcc or clang
+python make_figures.py
+pytest
+```
 
 ## Related work, licence, patents
 
@@ -250,6 +326,9 @@ clang), `python make_figures.py` and `pytest` in this folder.
 | Exported networks | Flexible shapes | Recurrent state must be updated in time order |
 
 With tables, all terms of one delay pair merge: Σ_k c_kqm x(n−q) a(n−m)^k = x(n−q)·T_qm[a(n−m)]. Selecting single terms, as here, gains little from this unless they share pairs; for tables one would select pairs instead. We did not build a table version.
+
+**How correctness is checked.** The Python and the C version are written separately from the same formulas and must agree in every bit. That cannot
+reveal an error in the formulas themselves, so the comparison with the floating-point emulation [above](#is-it-valid) serves as a second check.
 
 </details>
 

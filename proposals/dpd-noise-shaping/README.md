@@ -24,27 +24,44 @@ low-bit predistorter. Tested in simulation on two public amplifier recordings wi
 
 We do not claim novelty; see [prior work and patents](#prior-work-and-patents).
 
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
 ## Background
 
 A power amplifier distorts strong signals, which leaks power into neighbouring channels (measured as
-ACLR; more negative is better). Digital predistortion (DPD) distorts the signal the opposite way first.
+ACLR; more negative is better). Digital predistortion (DPD) distorts the signal the opposite way first, so that
+the two distortions cancel.
 
 ![Distortion and repair](../../papers/fsnn-dpd-2026/figures/problem.png)
 
 *Left: a recorded amplifier. Right: simulated output spectrum with and without DPD; grey bands are the adjacent channels.*
 
+### The predistorter used here: a sparse GMP
+
 A GMP sums many products "signal × envelope^k", with present and past samples, each
 with its own coefficient. The *sparse* GMP keeps only the most useful of 2420 candidate terms, picked
 one at a time by how much of the remaining error they explain (orthogonal matching pursuit). "30 terms"
-means 30 such products. It is not a neural network.
+means 30 such products: more terms are usually more accurate and always cost more. It is not a neural network. In our
+[earlier comparison](../../papers/fsnn-dpd-2026) it corrected well for few operations, which is why it is used here.
 
 Amplifiers A (200 MHz signal) and B (160 MHz) are two public recordings shipped with OpenDPD. Scores
 use models of them, not the devices.
 
+### Terms used on this page
+
+| Term | Meaning |
+|---|---|
+| ACLR | Power leaked into the adjacent channel, relative to the carrier |
+| dB | Ratio of powers. All scores here are better when more negative; 10 dB less is a tenth of the power |
+| Word length | Fineness of the arithmetic: 8 bits give 256 levels, 12 bits 4096 |
+| Rounding error | Difference between a value and the nearest level |
+| Shaping | Choosing at which frequencies the rounding error appears |
+| Amplifier model | A program fitted to a recording, which distorts like the recorded amplifier |
+
 ## The problem with existing methods
 
 A polynomial predistorter rounds after every product. Plain rounding noise is white, so part of it
-lands in the adjacent channels, where little else is present.
+lands in the adjacent channels. Under the signal nobody notices it, but those channels should be quiet.
 
 | Existing approach | Strength | Weakness |
 |---|---|---|
@@ -57,6 +74,10 @@ lands in the adjacent channels, where little else is present.
 
 ![One rounding step](figures/idea.png)
 
+**The idea in everyday terms.** A shop that always rounds a price up by 2 yen gains 2 yen on every sale. If it
+remembers the 2 yen and corrects the next bill, the long-run error almost vanishes. Rounding with error feedback does the same
+between samples. By choosing how much of the old errors is fed back, one chooses which frequencies become quiet.
+
 Every rounding step keeps its last errors and corrects the next samples, so the error leaves through a
 transfer function N(z) that is small in the adjacent channels. The filter design is not published.
 
@@ -66,15 +87,25 @@ transfer function N(z) that is small in the adjacent channels. The filter design
    needed and the increase elsewhere stays below 3 dB.
 3. **No multipliers.** The weights need only shifts and additions.
 
-Signal flow: shaped 8-bit input → envelope → shaped 8-bit products → 8-bit coefficients and wide
-sum → shaped 8-bit output. Coefficient rounding is constant over time and cannot be shaped.
+### Signal flow
+
+1. Round the input to 8 bits, with shaping.
+2. Compute the envelope.
+3. Form the selected products "signal × envelope^k" and round each to 8 bits, with shaping.
+4. Multiply by the 8-bit coefficients and add everything in a wide sum.
+5. Round the output to 8 bits, with shaping, and send it to the amplifier.
+
+The coefficients do not change over time, so their rounding error cannot be shaped and remains.
 
 **Parallel form.** Hardware often computes several samples per clock, and a loop over one sample is
 then hard to close. A second design uses only older errors, which allows four samples
 side by side on amplifier A and three on B.
 
 <details>
-<summary>Limits of shaping, and what survives multiplication</summary>
+<summary>Why the noise must return elsewhere</summary>
+
+With E the rounding error, the output is Y = V + N(z)E: the signal V passes unchanged and only the error is filtered. The first
+coefficient of N(z) is 1, because the current error can no longer be changed.
 
 For zeros and poles inside or on the unit circle,
 
@@ -88,10 +119,23 @@ For zeros and poles inside or on the unit circle,
 | Largest increase | +2.9 dB | +2.5 dB |
 | Total error power | +1.5 dB | +1.2 dB |
 
-By Jensen's inequality the total error power cannot fall. B gains less mainly because 40 MHz
+In a plot in dB, the area of the dip therefore equals the area of the rise. By Jensen's inequality the total error power cannot fall. B gains less mainly because 40 MHz
 is a larger share of its sample rate (6 % against 4 %).
 
-The output is a fixed linear sum of delayed products, so a notch in the *product* errors survives. The error of the rounded *input*
+The more the signal is oversampled, the wider and thinner the rise can be spread.
+
+</details>
+
+<details>
+<summary>Why the inner notches survive to the output</summary>
+
+The output is a fixed linear sum of delayed products p_i, with coefficients c_i and delays q_i:
+
+```math
+u(n)=\sum_i c_i\,p_i(n-q_i)
+```
+
+Delaying, scaling and adding do not change the shape of a spectrum, so a notch in the *product* errors survives. The error of the rounded *input*
 is multiplied by envelope powers afterwards, which convolves the spectrum and fills the notch. Shaped error multiplied by
 signals taken from the recordings:
 
@@ -114,17 +158,23 @@ The coefficients are fitted once in floating point by OpenDPD's Arena protocol. 
 changes. Recordings, amplifier models and metrics are OpenDPD's. "Far" is ours: the strongest
 40 MHz band beyond the adjacent channels, relative to the strongest carrier.
 
-| Rounding | Why it is included |
-|---|---|
-| Floating point | The best that can be reached |
-| Plain, 6 to 12 bits | The simple method, and the "just add bits" alternative |
-| Output only | Known use of noise shaping; shows whether the inner steps matter |
-| **Shaped everywhere** | The proposal |
-| **Shaped, parallel form** | For several samples per clock |
+| Rounding | What it does | Why it is included |
+|---|---|---|
+| Floating point | No rounding | The best that can be reached |
+| Plain, 6 to 12 bits | Takes the nearest level at every step | The simple method, and the "just add bits" alternative |
+| Output only | Shapes the last rounding only | Known use of noise shaping; shows whether the inner steps matter |
+| **Shaped everywhere** | Shapes input, products and output | The proposal |
+| **Shaped, parallel form** | The same, using only older errors | For several samples per clock |
 
 ## Results
 
+*"Plain" takes the nearest level. "Output only" shapes the last rounding. "Shaped" moves the error out of the adjacent
+channel at every rounding step (the proposal).*
+
 ![Output spectrum at 8 bits](figures/spectrum.png)
+
+**How to read it:** in the grey adjacent channels blue (the proposal) lies below orange (plain rounding). Farther out blue
+is slightly higher.
 
 **Amplifier A (200 MHz), sparse GMP with 30 terms.** dB; work in thousand bit operations per sample.
 
@@ -154,7 +204,7 @@ changes. Recordings, amplifier models and metrics are OpenDPD's. "Far" is ours: 
 - Shaping the inner steps matters: 5 dB on A, against 2 dB for the output alone.
 - At 6 and 7 bits the ACLR gain grows to about 7 dB, but the far emission then dominates.
 - On B, 8 bits lose little to begin with, so only 0.6 dB can be gained.
-- With a 12-bit output word the gain shrinks: 8 bits on A give −43.4 (plain) and −46.9 dB (shaped).
+- With a 12-bit output word the gain shrinks: 8 bits on A give −43.4 (plain) and −46.9 dB (shaped), with −41.9 and −40.5 dB far out.
 
 **Networks** (A, 8 bits, median of three seeds; ACLR / far). GainNet sees only envelopes and outputs
 complex gains for the signal. PNN removes the signal's phase before the network and restores it afterwards.
@@ -168,6 +218,22 @@ On B, 8 bits, plain → shaped: GainNet −35.3 → −35.9 dB, PNN −34.6 → 
 
 It works for GainNet and poorly for PNN. A likely reason, not verified, is that PNN rotates its
 signals, which moves the shaped error to other frequencies.
+
+<details>
+<summary>Why PNN gains little</summary>
+
+PNN's output is z(n) + e^(jθ(n))·f(…), and the inputs of f are built from z(n−d)·e^(−jθ(n)). The shaped error on z is therefore
+multiplied by a rotation that changes with time. The table under [Method](#method) shows that this alone reduces the
+benefit on A from −9.7 to −1.0 dB: the phase of an OFDM-like signal moves about as fast as its bandwidth, which quickly fills a narrow notch.
+
+GainNet multiplies the signal by a gain that depends on the envelope. Most of z passes unchanged and the varying part of the gain is small, so much of the
+notch should survive.
+
+For PNN it would be more consistent to shape only the roundings *after* the phase is restored, at the output and the additions just before it. That fits
+the small difference between "output only" (−40.6 dB) and "shaped" (−41.6 dB). These are calculations on the error alone; the errors inside a
+trained PNN were not measured separately.
+
+</details>
 
 <details>
 <summary>Error budget of all four ways of rounding</summary>
@@ -190,16 +256,21 @@ in that channel alone; one more bit lowers it by 6 dB at every frequency.
 
 ![Work against leakage](figures/cost.png)
 
+**How to read it:** further left is cheaper and lower is better. Blue is the proposal, orange plain rounding, purple the parallel
+form. In the upper panel (adjacent channel) blue lies below orange. **In the lower panel (far) orange is better.**
+
 | A, 30 terms | Mult. | Add | Extra words | Float | 12 bit | 10 bit | 8 bit | 8 bit shaped |
 |---|---|---|---|---|---|---|---|---|
 | Sparse GMP | 161 | 120 | – | −48.2 | −48.1 | −47.2 | −41.4 | – |
 | + shaping | +0 | +266 (6 bit) | +152 (6 bit) | | | | | −46.2 |
 | + shaping, parallel | +0 | +152 (6 bit) | +304 (6 bit) | | | | | −44.7 |
 
-A product counts as b × b bit operations and an addition as its width. This indicates circuit size;
-no circuit was built. Shaping adds 13%, a ninth bit 23%, a tenth 49%. It adds no signal latency, but
-the basic form must close its loop within one sample (983 MS/s on A). On B the parallel form
-hardly beats plain rounding at equal work.
+- **Work:** a product counts as b × b bit operations and an addition as its width. This indicates circuit size; no
+  circuit was built. Shaping adds 13%, a ninth bit 23%, a tenth 49%.
+- **Latency:** none is added to the signal, but the basic form must close its loop within one sample (983 MS/s on A), which
+  is hard.
+- **Parallel form:** four samples side by side on A and three on B, so the circuit may run that much slower. The gain on A
+  shrinks from about 5 to about 3 dB. On B it hardly beats plain rounding at equal work.
 
 <details>
 <summary>How the work is counted</summary>
@@ -237,8 +308,14 @@ error. With shaping, the floating-point residual dominates, so a stronger filter
 
 </details>
 
-Unknown: behaviour on a real amplifier or circuit, compliance with an emission mask (the
-measurement bandwidths differ from those used here), and drift.
+The higher far emission is not a flaw of the implementation: the theorem of Gerzon and Craven says that error removed in
+one band must return in another.
+
+**Still unknown**
+
+- Behaviour on a real amplifier or in a real circuit.
+- Compliance with an emission mask, because the measurement bandwidths differ from those used here.
+- Behaviour when the amplifier drifts, for example with temperature.
 
 ## Prior work and patents
 

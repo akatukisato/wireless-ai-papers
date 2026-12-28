@@ -14,7 +14,26 @@ In a 198 MHz coded OFDM link, compared at equal amplifier output power, the 12-b
 
 These are **simulations**. No radio hardware was used.
 
-## Why
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
+## Background
+
+A power amplifier distorts strong signals more than weak ones. This has two effects: power leaks into neighbouring
+channels, and the received constellation points move, so data is misread. DPD fits the distortion beforehand and applies the
+opposite one, so that both cancel at the amplifier output.
+
+| Term | Meaning |
+|---|---|
+| Amplifier model | A formula fitted to the recorded input and output of a real amplifier, so that it distorts alike |
+| ACLR | Power leaked into the adjacent channel, in dB. More negative is better |
+| EVM | Error vector magnitude: how far received points lie from the sent ones, in dB. More negative is better |
+| BLER | Block error rate: share of coded data blocks that cannot be decoded |
+| 64-QAM, 256-QAM | Constellations carrying 6 and 8 bits per symbol. The denser one tolerates less distortion and noise |
+| Sparse GMP | Only the few dozen most useful terms of a memory polynomial. Not a neural network |
+| Design | Coefficients and scales fitted to one amplifier, in a file `gmp_design.h` |
+| Sionna | NVIDIA's free link simulator for 5G and 6G research, from data bits to decoded bits |
+
+## Why these blocks
 
 | Existing way | Weakness | Here |
 |---|---|---|
@@ -34,6 +53,12 @@ Coefficients are fitted beforehand; nothing adapts while running.
 | DPD tools such as OpenDPD | Fitted to recordings | ACLR, EVM, NMSE |
 | **These blocks** | Fitted, with memory | BLER, EVM, ACLR, with the integers of the C version |
 
+- **Why memory matters:** at 200 MHz the amplifier's response cannot follow the signal, so the same input level gives different outputs depending on
+  the samples before it. A memoryless DPD cannot remove that part. In our [comparison](../../papers/fsnn-dpd-2026#results-leakage-and-constellation-error), MP, with short memory
+  and no cross terms, reached −42.9 dB of leakage and the sparse GMP −48.2 dB.
+- **Why EVM is not enough:** the same EVM causes different error rates depending on modulation, code rate and receiver. Block errors express the benefit of
+  DPD in dB of signal power.
+
 Phase noise, IQ imbalance, coupling between antennas and temperature drift are not modelled.
 
 </details>
@@ -42,8 +67,15 @@ Phase noise, IQ imbalance, coupling between antennas and temperature drift are n
 
 ![Link](figures/link.png)
 
-LDPC encoder → QAM → OFDM (8192-point, 120 kHz, 1650 subcarriers, two pilot symbols) → filter for OFDM side lobes →
-**DPD** → **amplifier** → noise → OFDM demodulator → least-squares channel estimate → LMMSE → demapper → decoder.
+1. **LDPC encoder**, the code family used in 5G, adds redundancy.
+2. **QAM and OFDM** put the bits on 1650 subcarriers (8192-point, 120 kHz) and add two pilot symbols.
+3. **A filter** removes the side lobes that OFDM has even without an amplifier, as in a real transmitter.
+4. **DPD** distorts the signal the opposite way.
+5. **The amplifier model** distorts it.
+6. **Noise** is added.
+7. **The receiver** demodulates OFDM, estimates the channel from the pilots (least squares), equalises (LMMSE), demaps and decodes.
+
+Three blocks are provided:
 
 | Block | Purpose |
 |---|---|
@@ -74,11 +106,22 @@ samples, which is why the sample rate must match the recording. A wider or stron
 
 ## Results
 
-Amplifier `apa200`. The cases are an ideal amplifier (the bound), no DPD, no DPD with the input lowered to the same
-output power as with DPD (the fair comparison), the existing 12-bit design, and the same 30 terms refitted in
-floating point to this very model.
+Amplifier `apa200`, five cases:
+
+| Case | What it does | Why it is included |
+|---|---|---|
+| Ideal amplifier | Passes the signal unchanged | The bound |
+| No DPD | Signal goes straight into the amplifier model | Shows the size of the distortion |
+| No DPD, same output power | Input lowered until the output is as strong as with DPD | The fair comparison, because lower drive alone reduces distortion |
+| 12-bit integer DPD | The existing design of the [C version](../gmp-dpd-c), unchanged | The form that would go on a chip |
+| Refitted DPD | The same 30 terms, coefficients refitted to this very model in floating point | Shows whether the existing design suits this model |
+
+### Leakage and EVM
 
 ![Spectrum](figures/spectrum.png)
+
+**How to read it:** the plateau in the middle is the wanted signal and the grey areas are the neighbouring channels. Lower
+is better there.
 
 | | ACLR | EVM | Output power |
 |---|---|---|---|
@@ -96,13 +139,25 @@ The EVM of the ideal amplifier comes from the side-lobe filter at the band edge.
 ACLR: 8192-sample blocks, Blackman window, the worse of ±(102 to 142) MHz over the mean power per 40 MHz within ±100 MHz. This is not the 5G conformance measurement. EVM: demodulated points after channel estimation and equalisation, without noise, against the sent points.
 Constant gain and slow frequency response are thus removed, leaving mainly nonlinear distortion.
 
+```math
+\mathrm{EVM}=10\log_{10}\frac{\mathbb E\lvert\hat s-s\rvert^2}{\mathbb E\lvert s\rvert^2}
+```
+
+The refitted DPD leaks less but has a slightly worse EVM. Least squares minimises the total error, and the two designs were fitted to different models, so they
+split it differently over frequency. A difference of 0.4 dB in EVM is finer than the amplifier model's own accuracy (−37.8 dB) allows us to interpret.
+
 For pure third-order distortion, 1.3 dB less output would improve both ratios by about 2.6 dB; we see 1.6 to 1.7 dB, so higher orders and memory matter. Taking the filter's −42.9 dB out of −40.2 dB leaves about −43.5 dB for the integer DPD and amplifier.
 
 At 10 % block errors, 288 blocks give a standard error of 1.8 points. The curves are steep, so linear interpolation over 1 dB steps matters more and may shift a threshold by a few tenths of a dB.
 
 </details>
 
+### Block errors
+
 ![Block errors](figures/errors.png)
+
+**How to read it:** further left is better, because the data is readable at a lower SNR. The dotted grey line (ideal
+amplifier) and the blue one (DPD) nearly coincide.
 
 SNR for 10 % block errors (code rate 0.8):
 
@@ -114,8 +169,11 @@ SNR for 10 % block errors (code rate 0.8):
 | **12-bit integer DPD** | **18.5 dB** | **23.9 dB** |
 | Refitted DPD | 18.6 dB | 23.9 dB |
 
-With 64-QAM the gain is only about 1 dB; there DPD mainly serves the neighbouring channels. Each point has 288 blocks
-in steps of 1 dB with linear interpolation, so differences of 0.1 dB mean nothing.
+- **256-QAM gains about 5 dB.** Without DPD and at full drive, no signal strength is enough, because the distortion grows with
+  the signal.
+- **64-QAM gains only about 1 dB.** Its points are further apart. There DPD mainly serves the neighbouring channels.
+- **Differences of 0.1 dB mean nothing.** Each point has 288 blocks in steps of 1 dB with linear interpolation. That the integer
+  DPD appears 0.1 dB better than the ideal amplifier is such scatter.
 
 <details>
 <summary>Predicting the SNR from EVM, and the error floor</summary>
@@ -134,17 +192,34 @@ Treat distortion D as Gaussian noise independent of the signal (Bussgang decompo
 | 12-bit integer DPD | −40.2 dB | 24.0 dB | 23.9 dB |
 | No DPD | −21.8 dB | unreachable | unreachable |
 
-No SNR is high enough once EVM exceeds 10·log₁₀(1.5) − 23.9 ≈ −22.1 dB, so the last row is an error floor. Real distortion is not Gaussian and
+Even at infinite SNR the target is missed when D exceeds κ/SNR_ideal, that is above
+
+```math
+\mathrm{EVM}_{\max}=10\log_{10}1.5-23.9\approx-22.1\ \mathrm{dB}
+```
+
+The last row is just above this, so it is an error floor and not a lack of measurements. Real distortion is not Gaussian and
 grows with the level; we have not checked why the first row is 0.7 dB pessimistic.
+
+EVM describes the distortion inside the band and decides block errors; ACLR describes the part outside and decides how much neighbours are disturbed. With 64-QAM, D is already well below the
+noise, so the value of DPD lies mostly in ACLR.
 
 </details>
 
 ## Implementation cost
 
-Same arithmetic as the C version; 30 terms at 12 bits: 161 multiplications and 120 additions per sample, 2280 bits of
-memory in dedicated hardware, no look-ahead. Loss of ACLR against floating point, measured there on another amplifier
-model: 0.1 dB at 12 bits, 1.2 dB at 10, 6.9 dB at 8. Inside Sionna on a 4-core CPU: 1.6 MS/s for the
-predistorter, 2.3 MS/s for the amplifier. Not measured on a GPU.
+`IntegerPredistorter` does the same arithmetic as the [C version](../gmp-dpd-c#implementation-cost). For the 200 MHz amplifier,
+30 terms, 12 bits:
+
+| Quantity | Value |
+|---|---|
+| Operations per sample | 161 multiplications, 120 additions |
+| Memory in dedicated hardware | 2280 bits |
+| Look-ahead | None |
+| ACLR lost against floating point | 0.1 dB at 12 bits, 1.2 dB at 10, 6.9 dB at 8 (measured for the C version on another amplifier model) |
+
+Inside Sionna on a 4-core CPU the predistorter runs at 1.6 MS/s and the amplifier at 2.3 MS/s. The block imitates a chip's
+arithmetic exactly and is therefore slower than the C program (more than 10 MS/s). It was not measured on a GPU.
 
 ## Is it valid?
 
@@ -163,9 +238,13 @@ recorded signal, the same design reached −48.1 dB ACLR; signal and model diffe
 
 ## Where it could be used (expectation, untested)
 
-Receiver research with realistic distortion; choosing the drive level of a small base station's amplifier from a
-recording of it; choosing word lengths before building a chip. Not for sample rates or bandwidths other than the
-recordings', or for amplifiers that drift.
+| Situation | Fit | Reason |
+|---|---|---|
+| 5G and 6G receiver research | Likely good | Realistic distortion instead of an ideal amplifier |
+| Choosing how hard to drive a small base station's amplifier | Likely good | Shows leakage and block errors together. Needs a recording of that amplifier |
+| Choosing word lengths before building a chip | Likely good | Shows how rounding affects block errors |
+| Sample rates or bandwidths other than the recordings' | Poor | The models are valid only under the recorded conditions |
+| Amplifiers that drift, e.g. with temperature | Poor | No adaptation |
 
 ## Usage
 
@@ -185,15 +264,23 @@ level = AMPLIFIERS["apa200"]["recording_rms"]   # 0.315
 y = amplifier(dpd(x * level))   # x: unit average power, time on the last axis
 ```
 
-Keep the recording's sample rate, and do not exceed its bandwidth or RMS level.
+Keep the recording's sample rate (983.04 MS/s for `apa200`, 640 MS/s for `dpa160`), and do not exceed its bandwidth or RMS level.
 
-To redo the results, in this folder: `python run_experiments.py` (13 minutes on 4 CPU cores), `python make_figures.py`,
-`python -m pytest tests`, and `python make_amplifiers.py` to refit the amplifiers (a minute).
+To redo the results:
+
+```sh
+cd ports/gmp-dpd-sionna
+python run_experiments.py      # about 13 minutes on 4 CPU cores
+python make_figures.py
+python -m pytest tests
+python make_amplifiers.py      # only to refit the amplifiers, about a minute
+```
 
 ## Files
 
 | File | What it does | 日本語 |
 |---|---|---|
+| `README.md`, `README.ja.md` | This guide | 説明書 |
 | `run_experiments.py`, `results.json` | Link simulation and results | もれと読みまちがいを測る |
 | `make_amplifiers.py` | Fits the amplifier models | まねアンプを作る |
 | `make_figures.py`, `figures/`, `figures/ja/` | Figures | 図 |

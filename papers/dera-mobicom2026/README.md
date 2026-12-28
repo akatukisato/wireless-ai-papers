@@ -42,6 +42,8 @@ signal within 1.4 dB, with two differences unexplained; see [below](#do-the-resu
 
 What blue does offer is simplicity: little memory, and an answer after every symbol.
 
+> Lines marked with a triangle open further detail, such as formulas and conditions. The page can be read without them.
+
 ## Background
 
 LoRa is a low-power, long-range radio. Each symbol is a chirp whose start frequency carries the
@@ -53,6 +55,20 @@ data; it rises, reaches the top of the band and wraps to the bottom. The spreadi
 After dechirping, the parts before and after the wrap appear as two tones, each with part of the
 symbol's energy. Added in phase they recover all of it; in opposite phase they cancel. (Colours in
 this drawing are unrelated to those of the methods.)
+
+### Terms used on this page
+
+| Term | Meaning |
+|---|---|
+| Tone, peak | One of the two parts of a dechirped symbol, and its maximum in the spectrum |
+| Phase | Timing of a wave within its cycle; 180° is opposite |
+| Phase jump | A sudden phase change by the transmitter at the wrap |
+| CFO | Carrier frequency offset between transmitter and receiver |
+| Drift | Change of the CFO during a packet |
+| Preamble | Known chirps at the start of a packet |
+| Channel filter | Removes noise outside the LoRa band before anything else is computed |
+| SER | Symbol error rate: share of symbols read wrongly |
+| CRC | Check value that tells whether a packet was read correctly |
 
 ### What "blue" does
 
@@ -68,8 +84,13 @@ transmitter and receiver run at slightly different speeds.
    prediction, and the tones are added.
 
 UniChirp fits the slope to the noisy preamble points too, which often fails on weak signals; blue
-replaces only that step. It needs a carrier and sampling rate from the same clock, and a phase jump
-at the wrap that stays constant in the packet. The shared-clock idea is not new: DeRa uses it as well.
+replaces only that step.
+
+- *Strength:* the slope does not depend on noisy measurements, so the prediction stays right late in the packet.
+- *Weakness:* it needs a carrier and sampling rate from the same clock, and a phase jump
+  at the wrap that stays constant in the packet.
+
+The shared-clock idea is not new: DeRa uses it as well.
 
 ## The problem with existing methods
 
@@ -78,8 +99,15 @@ wrap. They must be added in phase. With X₁ and X₂ the tones,
 
     angle(X₂ / X₁) = 2π·BW·τ(t) + φ₀
 
-where τ is the timing offset, which drifts with the clock error, and φ₀ is a phase jump of the
-transmitter at the wrap. The papers disagree about φ₀:
+Three things cause the offset:
+
+| Cause | Effect |
+|---|---|
+| Timing offset at the start, τ₀ | A constant part, 2π·BW·τ₀ |
+| Clock error between the devices | τ(t) drifts linearly through the packet |
+| Phase jump φ₀ of the transmitter at the wrap, if it has one | A further offset that timing does not explain |
+
+The papers disagree about φ₀:
 
 | Paper | Assumption about φ₀ |
 |---|---|
@@ -134,12 +162,23 @@ Each step down adds an assumption and gains sensitivity when it holds. Trimming 
 
 DeRa's packet detector is not reproduced: packets are assumed to be located to within 2 chips.
 
-Stage 2 works because, with every predictable phase removed, the correct peak points the same
+**The difference from blue.** Both assume one clock and take the slope of the phase line from the CFO. They differ in the
+height of the line. Blue measures it on the preamble, which also captures a constant jump. DeRa computes it from the
+arrival time and assumes there is no jump.
+
+**Why stage 2 is strong, and why it breaks.** It works because, with every predictable phase removed, the correct peak points the same
 way in all symbols. Drift or jumps undo that:
 
 ![Direction of the correct peak in 40 symbols](figures/common_phase.png)
 
 *SF10, no noise, darker is later. At 470 MHz a drift of 6 Hz is about 0.01 ppm.*
+
+- **Left:** all arrows agree, so a peak that points elsewhere can be rejected as noise.
+- **Middle:** a drift of only 6 Hz per second turns the arrows steadily.
+- **Right:** a jump of 45° at each wrap scatters them.
+
+When the arrows disagree, stage 2 rejects correct peaks. Stage 1 is unaffected, because it only compares the two tones
+within one symbol.
 
 <details>
 <summary>Stage 2 in formulas, and how much it can gain</summary>
@@ -205,6 +244,8 @@ SNR is in-band, Ps / (N0·BW).
 
 ![SER at SF7 for three kinds of transmitter](figures/ser_by_transmitter.png)
 
+**How to read it:** further left and lower is better.
+
 - **No jump:** stage 2 is best and passes the symbol-by-symbol limit. Blue and stage 1 coincide.
 - **Constant jump:** stage 2 fails. Blue and stage 1 coincide again.
 - **Random jumps:** every prediction fails; only the magnitude sum survives.
@@ -245,7 +286,7 @@ Down-chirps have no jump and pull the estimate back a little. Stage 1 does not m
 | 11 | -21.7 | -21.1 | -21.6 | -21.6 | -22.2 | -21.6 | -21.5 | – |
 | 12 | -24.4 | -24.0 | -24.3 | -24.4 | -25.0 | -24.4 | -24.5 | – |
 
-A dash means the target was not reached in the range tested.
+More negative is better. A dash means the target was not reached in the range tested.
 
 ### SNR for 90 % packet delivery (dB, in-band, no jump)
 
@@ -302,9 +343,11 @@ Symbol error rate in %, no jump, 0.5 dB above the limit.
 | Short packet, 16 payload symbols | 10 | 11.4 | 17.4 | 6.9 | 7.1 | 2.9 | 16 | 2 |
 | Short packet, 16 payload symbols | 12 | 11.1 | 21.2 | 7.2 | 7.2 | 3.1 | 18 | 2 |
 
-Blue and stage 1 stay together throughout. Stage 2 breaks at 6 Hz/s from SF10 upwards. At SF12
-even slow drift hurts every method, because the frequency moves during the packet by a sizeable
-part of a bin. Complete DeRa was never worse than blue by more than the statistical scatter.
+- **Blue and stage 1 stay together** throughout.
+- **Stage 2 breaks at 6 Hz/s** from SF10 upwards.
+- **At SF12 even slow drift hurts every method**, because the frequency moves during the packet by a sizeable part of a bin.
+- **Complete DeRa was never worse than blue** by more than the statistical scatter. When stage 2 fails, the answer of
+  stage 1 remains.
 
 <details>
 <summary>Drift counted in bins</summary>
@@ -317,7 +360,10 @@ The CFO is measured once per packet. Drift over the packet length T, in bins of 
 | 10 | 0.43 | 122 | 0.02 | 0.07 | 0.35 |
 | 12 | 1.71 | 30.5 | 0.34 | 1.12 | 5.6 |
 
-It grows with 4^SF. Every method fails near one bin (SF12 at 20 Hz/s). LoRa's low data rate optimisation, which uses every
+It grows with 4^SF, because both the packet length and the inverse bin width double with each SF. Stage 2 breaks much earlier, since its phase error πrt² already exceeds
+100° at SF10 and 6 Hz/s, where the frequency has moved by only 0.02 bin.
+
+Every method fails near one bin (SF12 at 20 Hz/s). LoRa's low data rate optimisation, which uses every
 fourth symbol value, exists to tolerate this; the simulations do not use it, so they are harsher than real SF12.
 
 </details>
@@ -331,13 +377,17 @@ SF12 packets from a commodity LoRa node.
 
 ![Phase measured on the recording, and decoding with added noise](figures/real_signal.png)
 
+### Does a real device jump?
+
 **This device shows almost no phase jump.** The phase between the tones follows a straight line
 with less than 2° of scatter. After subtracting timing and clock drift, −1° and about −6° remain, about
 the accuracy of the measurement. The line's slope gives a clock error of 1.8 ppm, and the CFO gives
 1.9 ppm, which supports the shared-clock assumption of both blue and DeRa. The carrier drifts by
 4 to 6 Hz/s. This is one recording of two packets, not a statement about LoRa devices in general.
 
-Decoding the packets with added noise, SNR for 10 % symbol error rate:
+### Decoding with added noise
+
+SNR for 10 % symbol error rate:
 
 | Method | SNR (dB) |
 |---|---|
@@ -356,11 +406,22 @@ this recording, this SF and this reimplementation. Drift matters far less for sh
 <details>
 <summary>How the jump was measured, and why purple won</summary>
 
-Each clean symbol is dechirped with its known value and split at the wrap; symbols with more than 300 chips on both sides give Δφ_k = φ₀ + 2πτ₀ − 2πεt_k. The slope (1.8 ppm) and the CFO (1.9 ppm) are separate measurements of the clock.
+1. The symbols are read from the clean recording and taken as correct.
+2. Each symbol is dechirped with its known value and split at the wrap.
+3. The common frequency offset of both parts is removed, which leaves their phase difference at the wrap.
+4. Symbols with more than 300 chips on both sides are fitted with a line:
+
+```math
+\Delta\varphi_k=\phi_0+2\pi\tau_0-2\pi\varepsilon\,t_k
+```
+
+The slope (1.8 ppm) and the CFO (1.9 ppm) are separate measurements of the clock.
 The intercept minus 2πτ₀ gives φ₀, but an error of 0.01 chip in τ₀ already means 3.6°, so −6° is not evidence of a jump.
 
 Over 1.25 s of payload, 5 Hz/s turns the phase by πrt² ≈ 24 rad, which no single common phase can represent. The same drift moves the tones by about 0.2 bin at the end. The centres of the two segments are half a symbol apart,
 so blue's correction is off by about 36° there. That costs up to 0.4 dB at the end and less on average, while the whole benefit of using phase is only about 0.4 dB. The direction fits purple's 0.3 dB lead, but does not explain all of it; the rest is unknown.
+
+The same 76 symbols are decoded many times with fresh noise. This averages the noise, but says nothing about differences between devices.
 
 </details>
 
@@ -368,7 +429,8 @@ so blue's correction is off by about 36° there. That costs up to 0.4 dB at the 
 
 ![Published NELoRa results on the same SNR scale](figures/nelora_published.png)
 
-The authors' SF7 results use the SNR over the full 1 MHz; 9 dB is added here.
+NELoRa turns the signal into a time-frequency image, lets a neural network remove the noise, and then decides on the
+symbol. The authors' SF7 results use the SNR over the full 1 MHz; 9 dB is added here.
 
 | Method | 10 % SER at (dB) | Signals |
 |---|---|---|
@@ -379,10 +441,12 @@ The authors' SF7 results use the SNR over the full 1 MHz; 9 dB is added here.
 | **Blue** (slope from CFO, intercept measured) | **-10.9** | Simulated |
 | Limit for one symbol at a time | -11.0 | Theory |
 
-The two unfiltered baselines agree to 0.2 dB, so the scales match. A channel filter gains more
-(3.1 dB) than NELoRa's network (1.5 dB). NELoRa also decides one symbol at a time, so in white
-noise it cannot pass the limit, and blue is already 0.1 dB from it. Structured noise,
-interference and multipath, where a network might help, are not covered by this argument.
+- **The scales match.** The two unfiltered baselines agree to 0.2 dB.
+- **A channel filter gains more** (3.1 dB) than NELoRa's network (1.5 dB).
+- **Little is left to gain in white noise.** NELoRa also decides one symbol at a time, so it cannot pass the limit, and
+  blue is already 0.1 dB from it.
+- **Not covered:** structured noise, interference and multipath, where a network might help. The signals also differ, so
+  this is not a contest on equal terms.
 
 `nelora.py train` trains a network from the papers' description and tests it on the same packets
 as the others. The script runs and the network can memorise a small set, but **no fully trained result exists
@@ -412,6 +476,8 @@ Two differences remain unexplained.**
 
 ![SNR needed, paper and ours](figures/paper_level.png)
 
+**How to read it:** the closer a marker lies to the dotted line of the paper, the better the agreement.
+
 SNR over the full 1 MHz (9 dB below the in-band SNR used elsewhere here), in dB:
 
 | Target | Receiver | SF7 paper | SF7 ours | SF10 paper | SF10 ours | SF12 paper | SF12 ours |
@@ -435,6 +501,9 @@ SNR over the full 1 MHz (9 dB below the in-band SNR used elsewhere here), in dB:
 The paper reports gains over two earlier receivers, so `validate_dera.py` builds both: CloudLoRa
 (\|X₁\| + \|X₂\|, no filter) and LoRaTrimmer (\|V₁\|² + \|V₂\|², each tone measured only while
 present; computed here with the channel filter, which is equivalent to about 0.15 dB).
+
+"Offsets known" gives every receiver the true offsets, so only the decision rule is compared. With "own synchronisation" each
+receiver estimates them itself, as in practice.
 
 ![Gain of DeRa over two earlier receivers, paper and ours](figures/paper_gain.png)
 
@@ -469,7 +538,8 @@ so the DeRa code is unchanged.
 - *Gain over LoRaTrimmer with own synchronisation: mostly explained.* In the paper's curves the
   baseline's error rate settles at exactly its share of undetected packets (8.3 % for both at SF12,
   -30 dB). Its gain therefore includes detection. Counting missed packets the same way moves ours from
-  1.4 to 1.6 dB up to 2.6 to 3.3 dB. A half-bin grid for the baselines gave only 1.8 to 1.9 dB.
+  1.4 to 1.6 dB up to 2.6 to 3.3 dB. A half-bin grid for the baselines gave only 1.8 to 1.9 dB. The formula is in the
+  [fold below](#counting-missed-packets).
 - *Packet gain over CloudLoRa with known offsets: unknown.* The paper plots SF10 and SF12 only, where
   ours are 4.8 and 3.9 dB against 3.1. Its CloudLoRa delivers 70 % of packets at 20 % SER (SF10,
   -26 dB), so its errors must be clustered. Sending a fixed payload does not reproduce this: with ten
@@ -482,6 +552,24 @@ so the DeRa code is unchanged.
   shift points to the SNR scale rather than to one decoder. On this scale its LoRaTrimmer also slightly
   passes the symbol-by-symbol limit (-28.0 dB at SF10). The paper gives no SNR formula, so this is
   not confirmed.
+
+<a id="counting-missed-packets"></a>
+<details>
+<summary>How missed packets are counted</summary>
+
+The paper counts the symbols of undetected packets as errors. Assuming that detection and demodulation fail independently,
+
+```math
+\mathrm{SER}_{\mathrm{total}}(\gamma)=1-P_{\mathrm{det}}(\gamma)\,\bigl(1-\mathrm{SER}_{\mathrm{dec}}(\gamma)\bigr)
+```
+
+P_det is the detection rate of each receiver read from the paper's plot, SER_dec our decoder's error rate. The SNR needed is found by interpolating to
+SER_total = 10 %.
+
+**Weak point.** Packets that are hard to detect probably also have poor offset estimates. With such a positive correlation this formula overstates the errors.
+Where P_det is below 0.9, the target cannot be met even by a perfect decoder: detection, not demodulation, then sets the threshold.
+
+</details>
 
 **The comparison with blue stands.** Both receive the same packets and estimate their own offsets;
 the mismatches mainly concern the older baselines. If the real DeRa's CFO estimate at SF7 is
@@ -504,7 +592,8 @@ coarser than ours, that would weaken DeRa. Whether blue would then win is open.
 
 - **Multiplications:** decoding costs the same for blue and stage 1. DeRa adds the offset search,
   which weighs most on short packets.
-- **Memory:** stage 2 must keep every spectrum until the common phase is known.
+- **Memory:** this is the largest difference. Stage 2 must keep every spectrum until the common phase is known, which at
+  SF12 takes about 8 times the memory of blue.
 - **Latency:** blue answers after each symbol, stage 2 only after the packet.
 
 The coarse synchronisation is common to all and not counted. FFT and fusion latency per symbol
@@ -565,6 +654,7 @@ These are the places to check when judging the results.
 
 | File | What it does | 日本語 |
 |---|---|---|
+| `README.md`, `README.ja.md` | This guide | 説明書 |
 | `dera.py` | DeRa's offset estimator and both decoding stages | 主役。DeRaの測り方と読み方 |
 | `compare.py` | Simulated comparison on identical packets | 同じ電波で全部の方法を比べる |
 | `real_signal.py` | Phase jump and decoding on a real recording | 本物の電波の記録で試す |
@@ -575,6 +665,15 @@ These are the places to check when judging the results.
 | `results/*.json` | Saved results behind tables and figures | 結果の記録 |
 | `figures/`, `figures/ja/` | Figures in English and Japanese | グラフ |
 | `tests/test_dera.py` | Automatic checks | 答え合わせ |
+
+Purple, orange and blue come unchanged from `unichirp.py` in the [UniChirp folder](../unichirp-secon2026).
+
+```text
+src/loratk (makes signals and noise)
+  -> unichirp.py (purple, orange, blue) and dera.py (yellow, pink)
+  -> compare.py, real_signal.py, nelora.py, validate_dera.py (same signals for all)
+  -> results/ -> make_figures.py -> figures/
+```
 
 In `results.json`: `curve` is SF7 in detail, `sf` each SF, `jump` the jump sweep, `conditions`
 the one-at-a-time changes, `fixed` the word lengths; `ser` is the symbol and `per` the packet
