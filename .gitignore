@@ -1,0 +1,8 @@
+# Files Git should not store: caches, build output, virtual environments.
+# Gitに保存しないもの。プログラムを動かすと自動でできる一時ファイルなど。
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+# Checkpoints of long training runs / 長い練習の途中の記録
+papers/*/training/

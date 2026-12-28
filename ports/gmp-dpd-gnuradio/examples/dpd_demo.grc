@@ -1,0 +1,53 @@
+# Demo for GNU Radio Companion: noise-like signal -> DPD -> distorting amplifier -> spectrum.
+# ためしの配線図。信号 → DPD → ゆがむアンプ → 周波数のグラフ。
+options:
+  parameters:
+    id: dpd_demo
+    title: Digital predistortion demo / DPDのためし
+    author: wireless-ai-paper-implementations
+    description: Switch DPD on and off and watch the shoulders of the spectrum. / DPDを入り切りして、左右のもれを見る
+    generate_options: qt_gui
+    run: 'True'
+    run_options: prompt
+  states: {coordinate: [8, 8], rotation: 0, state: enabled}
+blocks:
+- name: samp_rate
+  id: variable
+  parameters: {value: '1000000'}
+  states: {coordinate: [8, 120], rotation: 0, state: enabled}
+- name: dpd_on
+  id: variable_qtgui_check_box
+  parameters: {label: DPD, type: bool, value: 'True', 'true': 'True', 'false': 'False'}
+  states: {coordinate: [184, 8], rotation: 0, state: enabled}
+- name: source
+  id: analog_noise_source_x
+  parameters: {type: complex, noise_type: analog.GR_GAUSSIAN, amp: '0.56', seed: '1'}
+  states: {coordinate: [8, 216], rotation: 0, state: enabled}
+- name: band
+  id: low_pass_filter
+  parameters: {type: fir_filter_ccf, gain: '1', samp_rate: samp_rate, cutoff_freq: 100e3, width: 20e3, win: window.WIN_BLACKMAN}
+  states: {coordinate: [216, 184], rotation: 0, state: enabled}
+- name: throttle
+  id: blocks_throttle2
+  parameters: {type: complex, samples_per_second: samp_rate}
+  states: {coordinate: [424, 208], rotation: 0, state: enabled}
+- name: dpd
+  id: dpdtk_predistorter
+  parameters: {design: demo_12bit/gmp_design.h, active: dpd_on}
+  states: {coordinate: [616, 208], rotation: 0, state: enabled}
+- name: amplifier
+  id: channels_distortion_3_gen
+  parameters: {beta: '-0.25'}
+  states: {coordinate: [880, 216], rotation: 0, state: enabled}
+- name: spectrum
+  id: qtgui_freq_sink_x
+  parameters: {type: complex, name: After the amplifier, fftsize: '2048', average: '0.1', bw: samp_rate, ymin: '-120', ymax: '-10', grid: 'True'}
+  states: {coordinate: [1064, 184], rotation: 0, state: enabled}
+connections:
+- [source, '0', band, '0']
+- [band, '0', throttle, '0']
+- [throttle, '0', dpd, '0']
+- [dpd, '0', amplifier, '0']
+- [amplifier, '0', spectrum, '0']
+metadata:
+  file_format: 1

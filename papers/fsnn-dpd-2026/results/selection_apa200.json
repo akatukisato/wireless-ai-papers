@@ -1,0 +1,119 @@
+[
+ {
+  "memory": 200,
+  "survivors": 1979,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 442,
+  "inverse_val": -29.616736079464573
+ },
+ {
+  "memory": 200,
+  "survivors": 1979,
+  "ranking": "mrmr",
+  "bins": 8,
+  "features": 20,
+  "paper_flops": 434,
+  "inverse_val": -30.37785955123921
+ },
+ {
+  "memory": 200,
+  "survivors": 1979,
+  "ranking": "mrmr",
+  "bins": 32,
+  "features": 20,
+  "paper_flops": 436,
+  "inverse_val": -29.863140301206887
+ },
+ {
+  "memory": 200,
+  "survivors": 297,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 434,
+  "inverse_val": -29.013547665190835
+ },
+ {
+  "memory": 50,
+  "survivors": 1926,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 430,
+  "inverse_val": -29.081136486231802
+ },
+ {
+  "memory": 20,
+  "survivors": 1620,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 418,
+  "inverse_val": -27.79481939040999
+ },
+ {
+  "memory": 20,
+  "survivors": 277,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 437,
+  "inverse_val": -28.418363883308988
+ },
+ {
+  "memory": 20,
+  "survivors": 95,
+  "ranking": "mrmr",
+  "bins": 16,
+  "features": 20,
+  "paper_flops": 423,
+  "inverse_val": -31.634101967590105
+ },
+ {
+  "memory": 200,
+  "survivors": 20,
+  "ranking": "lasso",
+  "bins": 0,
+  "features": 20,
+  "paper_flops": 426,
+  "inverse_val": -38.537599803330416
+ },
+ {
+  "memory": 20,
+  "survivors": 20,
+  "ranking": "lasso",
+  "bins": 0,
+  "features": 20,
+  "paper_flops": 426,
+  "inverse_val": -38.537599803330416
+ },
+ {
+  "memory": 200,
+  "survivors": 1979,
+  "ranking": "omp",
+  "bins": 0,
+  "features": 20,
+  "paper_flops": 404,
+  "inverse_val": -39.47012766006891
+ },
+ {
+  "memory": 20,
+  "survivors": 1620,
+  "ranking": "omp",
+  "bins": 0,
+  "features": 20,
+  "paper_flops": 416,
+  "inverse_val": -39.09858766069288
+ },
+ {
+  "memory": 20,
+  "survivors": 277,
+  "ranking": "omp",
+  "bins": 0,
+  "features": 20,
+  "paper_flops": 404,
+  "inverse_val": -39.41787102460089
+ }
+]

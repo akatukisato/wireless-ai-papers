@@ -1,0 +1,44 @@
+# Tells GNU Radio Companion how to show and call the block.
+# GNU Radio Companion（つなぎ絵を作る画面）に、部品の名前と設定を教えるファイル。
+id: dpdtk_predistorter
+label: DPD (integer sparse GMP)
+category: '[dpdtk]'
+flags: [python]
+
+parameters:
+-   id: design
+    label: Design folder
+    dtype: file_open
+-   id: active
+    label: Active
+    dtype: bool
+    default: 'True'
+    options: ['True', 'False']
+    option_labels: ['On', 'Off']
+
+inputs:
+-   label: in
+    domain: stream
+    dtype: complex
+
+outputs:
+-   label: out
+    domain: stream
+    dtype: complex
+
+templates:
+    imports: from dpdtk import gnuradio_block
+    make: gnuradio_block.predistorter(${design}, ${active})
+    callbacks:
+    - set_active(${active})
+
+documentation: |-
+    Digital predistortion with integers only. Full scale is 1.0; one sample out per sample in.
+    Design: a gmp_design.h written by dpdtk.integer, made for your own amplifier.
+    Active: turn off to compare.
+
+    アンプのゆがみを先回りして直します。信号の大きさは1.0まで。
+    Design: 自分のアンプ用に作った gmp_design.h を選びます。
+    Active: Offにすると、直さずに通します。
+
+file_format: 1

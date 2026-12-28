@@ -1,0 +1,43 @@
+# Runs the GNU Radio block on Windows. Separate file, so that it only runs when the block changes.
+# GNU Radioの部品がWindowsでも動くかを、GitHubのWindowsパソコンで確かめる設定。
+# 時間がかかるので、部品に関係するファイルを変えたときだけ動かす。
+name: windows
+on:
+  pull_request:
+    paths: &files
+      - .github/workflows/windows.yml
+      - ports/gmp-dpd-gnuradio/**
+      - ports/gmp-dpd-c/designs/**
+      - src/dpdtk/**
+  push:
+    branches: [main]
+    paths: *files
+permissions:
+  contents: read
+jobs:
+  gnuradio:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      # conda-forge is also where the usual Windows package, Radioconda, comes from.
+      # よく使われる「Radioconda」と同じ配布元から、GNU RadioとCコンパイラを入れる
+      - run: '& "$env:CONDA\Scripts\conda.exe" create -y -q -p C:\gr -c conda-forge --override-channels gnuradio gcc pytest'
+      # Only the new folder and Windows itself are on the path, as on a fresh PC: the compilers
+      # that GitHub preinstalls must not hide a problem.
+      # GitHubのパソコンに元からあるコンパイラは使わない。まっさらなパソコンと同じにするため
+      - name: tests
+        run: |
+          $env:PATH = "C:\gr;C:\gr\Library\mingw-w64\bin;C:\gr\Library\usr\bin;C:\gr\Library\bin;C:\gr\Scripts;C:\Windows\system32;C:\Windows"
+          Get-Command gcc, clang, cc -ErrorAction SilentlyContinue | Format-Table Name, Source
+          gcc --version
+          python -X faulthandler -m pytest -v -rs ports/gmp-dpd-gnuradio
+      # Leakage and speed on Windows; the numbers are in the log. / もれと速さも測る。数字は記録に出る
+      - name: leakage and speed
+        run: |
+          $env:PATH = "C:\gr;C:\gr\Library\mingw-w64\bin;C:\gr\Library\usr\bin;C:\gr\Library\bin;C:\gr\Scripts;C:\Windows\system32;C:\Windows"
+          $env:PYTHONPATH = "$PWD\src"
+          python ports/gmp-dpd-gnuradio/run_experiments.py

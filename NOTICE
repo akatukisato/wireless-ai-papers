@@ -1,0 +1,39 @@
+Sources and licences / もとにしたものと、そのルール
+
+The code of this repository is licensed under the Apache License 2.0 (see LICENSE).
+The licence grants no rights to patents of third parties.
+日本語: このリポジトリのコードはApache-2.0です。ほかの人の特許を使う許可は含みません。
+
+OpenDPD 2.5.0
+  Copyright 2024 Yizhuo Wu, Chang Gao. Apache License 2.0.
+  https://github.com/lab-emi/OpenDPD
+  Installed as a package; its files are not copied or changed here. Derived from its amplifier recordings
+  and models: src/dpdtk/amplifiers.json, src/dpdtk/designs.json, the designs in ports/gmp-dpd-c/designs,
+  the DPD results and figures. The numbers of its published table are quoted for comparison.
+  日本語: アンプの記録とまね役を使い、係数、設計、結果、グラフを計算した。公開の成績表の数字も引用した。
+
+M. Thys et al., "Low Complexity Neural Network Digital Predistortion of Wideband Power Amplifiers
+through Feature Selection", arXiv 2607.15441
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://arxiv.org/abs/2607.15441
+  The method was reimplemented from the text. papers/fsnn-dpd-2026/results/published.json quotes its table.
+  日本語: 文章から新しく実装して試した。表の数字を引用した。
+
+Other papers
+  UniChirp (IEEE SECON 2026), DeRa (ACM MobiCom 2026), MP-DPD (arXiv 2404.15364), NELoRa (ACM SenSys
+  2021), Zhang et al. (arXiv 2204.06803), PSR (arXiv 2109.03488) and arXiv 2512.01088.
+  Methods were reimplemented from the texts; numbers are quoted with their source in each README. No
+  figure of any paper is reproduced.
+  日本語: 文章から実装し、数字は出典を付けて引用した。論文の図はのせていない。
+
+Recordings used only to measure results, not included
+  https://github.com/hanqingguo/NELoRa-Sensys and https://github.com/merbanan/rtl_433_tests
+  No licence was found, so only error rates measured with them are given here.
+  日本語: ルールが見つからなかったので、記録は入れていない。測った結果の数字だけをのせた。
+
+GNU Radio, GPL-3.0-or-later, https://www.gnuradio.org/
+  Not included. ports/gmp-dpd-gnuradio connects to it; distributing both together must follow the GPL.
+  日本語: 入れていない。いっしょに配るときは、GPLのルールも守る必要がある。
+
+Sionna 2, Copyright NVIDIA Corporation, Apache License 2.0, https://github.com/NVlabs/sionna
+  Not included. ports/gmp-dpd-sionna connects to it. / 入れていない。部品をつなぐ先。

@@ -1,0 +1,32 @@
+# Package settings: name, required libraries and test location.
+# 設定ファイル。このプログラムの名前、動かすのに必要な部品、テストの場所を書いたもの。
+# `pip install -e ".[dev]"` を実行すると、ここに書いた部品がまとめて入る。
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loratk"
+version = "0.1.0"
+description = "Shared LoRa (loratk) and digital predistortion (dpdtk) blocks for open paper reproductions"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy>=2.0", "scipy>=1.11"]
+
+# DPD: OpenDPD brings PyTorch and needs Python 3.11 or newer. / DPDに使うOpenDPD（PyTorchも入る）
+[project.optional-dependencies]
+dpd = ["opendpd==2.5.0"]
+# Sionna PHY without its ray tracer / Sionna（電波の通り道を描く部品は入れない）
+sionna = ["sionna-no-rt>=2.2,<3"]
+# Figures and tests / グラフを描く道具と、テストの道具
+dev = ["matplotlib>=3.8", "pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+dpdtk = ["designs.json", "amplifiers.json", "c/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["papers", "proposals"]

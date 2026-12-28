@@ -1,0 +1,781 @@
+{
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "flags": [
+  "-O3",
+  "-march=native"
+ ],
+ "rows": [
+  {
+   "amplifier": "apa200",
+   "terms": 12,
+   "bits": null,
+   "shaped": false,
+   "operations": {
+    "mul": 67,
+    "add": 48,
+    "ops": 115,
+    "explicit_mul": 66,
+    "explicit_add": 47,
+    "nonlinear_mul": 1,
+    "nonlinear_add": 1,
+    "kernel_mul": 0,
+    "nonlinear": {
+     "sqrt": 1
+    },
+    "items": [
+     {
+      "component": "envelope powers",
+      "mul": 6,
+      "add": 1,
+      "kernel_mul": 0,
+      "nonlinear": {
+       "sqrt": 1
+      }
+     },
+     {
+      "component": "basis products x*|x|^k (complex x real, one per distinct lag/order)",
+      "mul": 12,
+      "add": 0,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex coefficients x complex basis",
+      "mul": 48,
+      "add": 24,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex accumulation",
+      "mul": 0,
+      "add": 22,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     }
+    ]
+   },
+   "nmse_db": -39.04852057697403,
+   "ib_error_db": -41.5662232942275,
+   "evm_db": -41.91176749062943,
+   "aclr_l_db": -47.576712576799245,
+   "aclr_r_db": -42.69823338290519,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.00334483688028259,
+   "aer_l_db": -47.57123976641629,
+   "aer_r_db": -42.69275910854308,
+   "aclr_db": -42.69823338290519,
+   "far_db": -41.33063661391921
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 12,
+   "bits": 12,
+   "shaped": false,
+   "nmse_db": -38.97880436172347,
+   "ib_error_db": -41.50237503386436,
+   "evm_db": -41.88744835787367,
+   "aclr_l_db": -47.48404331806035,
+   "aclr_r_db": -42.685381056930424,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.006683718898486163,
+   "aer_l_db": -47.47716702179184,
+   "aer_r_db": -42.67850338259343,
+   "aclr_db": -42.685381056930424,
+   "far_db": -41.37144437453532,
+   "memory_bits": {
+    "coefficients": 288,
+    "delays": 828,
+    "shaping": 0
+   },
+   "sum_bits": 26,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 21.889,
+    "gcc, block 1": 77.359,
+    "clang, block 64": 10.46,
+    "clang, block 1": 45.616
+   },
+   "arm": {
+    "program_bytes": 726,
+    "state_bytes": 672
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 12,
+   "bits": 10,
+   "shaped": false,
+   "nmse_db": -38.29470449382959,
+   "ib_error_db": -41.08346915257856,
+   "evm_db": -41.42885482793666,
+   "aclr_l_db": -46.66809099380189,
+   "aclr_r_db": -42.421270876601554,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": -0.0019852854621193834,
+   "aer_l_db": -46.65768829635664,
+   "aer_r_db": -42.41086835975558,
+   "aclr_db": -42.421270876601554,
+   "far_db": -41.09106790141109,
+   "memory_bits": {
+    "coefficients": 240,
+    "delays": 690,
+    "shaping": 0
+   },
+   "sum_bits": 22,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 21.434,
+    "gcc, block 1": 73.656,
+    "clang, block 64": 9.947,
+    "clang, block 1": 65.143
+   },
+   "arm": {
+    "program_bytes": 726,
+    "state_bytes": 672
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 12,
+   "bits": 8,
+   "shaped": false,
+   "nmse_db": -32.649145522516164,
+   "ib_error_db": -36.451067264385756,
+   "evm_db": -38.00937974339378,
+   "aclr_l_db": -40.739228498031,
+   "aclr_r_db": -39.69500034382153,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.061185315063775204,
+   "aer_l_db": -40.68250505850236,
+   "aer_r_db": -39.63827824225567,
+   "aclr_db": -39.69500034382153,
+   "far_db": -37.62635561580977,
+   "memory_bits": {
+    "coefficients": 192,
+    "delays": 552,
+    "shaping": 0
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 21.277,
+    "gcc, block 1": 67.566,
+    "clang, block 64": 9.398,
+    "clang, block 1": 55.352
+   },
+   "arm": {
+    "program_bytes": 706,
+    "state_bytes": 672
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 12,
+   "bits": 8,
+   "shaped": true,
+   "nmse_db": -31.71598567177435,
+   "ib_error_db": -36.78211486526832,
+   "evm_db": -38.490601016079054,
+   "aclr_l_db": -45.00188293527344,
+   "aclr_r_db": -41.98563505464483,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.06006951978890787,
+   "aer_l_db": -44.94646612109375,
+   "aer_r_db": -41.93021671720879,
+   "aclr_db": -41.98563505464483,
+   "far_db": -37.18477496843475,
+   "memory_bits": {
+    "coefficients": 192,
+    "delays": 552,
+    "shaping": 480
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 183.911,
+    "gcc, block 1": 292.995,
+    "clang, block 64": 187.168,
+    "clang, block 1": 249.76
+   },
+   "arm": {
+    "program_bytes": 1206,
+    "state_bytes": 928
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 30,
+   "bits": null,
+   "shaped": false,
+   "operations": {
+    "mul": 161,
+    "add": 120,
+    "ops": 281,
+    "explicit_mul": 160,
+    "explicit_add": 119,
+    "nonlinear_mul": 1,
+    "nonlinear_add": 1,
+    "kernel_mul": 0,
+    "nonlinear": {
+     "sqrt": 1
+    },
+    "items": [
+     {
+      "component": "envelope powers",
+      "mul": 6,
+      "add": 1,
+      "kernel_mul": 0,
+      "nonlinear": {
+       "sqrt": 1
+      }
+     },
+     {
+      "component": "basis products x*|x|^k (complex x real, one per distinct lag/order)",
+      "mul": 34,
+      "add": 0,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex coefficients x complex basis",
+      "mul": 120,
+      "add": 60,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex accumulation",
+      "mul": 0,
+      "add": 58,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     }
+    ]
+   },
+   "nmse_db": -43.02111789464362,
+   "ib_error_db": -46.659937925514825,
+   "evm_db": -47.661436981615054,
+   "aclr_l_db": -50.753654395473255,
+   "aclr_r_db": -48.213798833995504,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.004118242702604615,
+   "aer_l_db": -50.759503570801925,
+   "aer_r_db": -48.21964690200745,
+   "aclr_db": -48.213798833995504,
+   "far_db": -45.846124980833515
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 30,
+   "bits": 12,
+   "shaped": false,
+   "nmse_db": -42.86887140297001,
+   "ib_error_db": -46.530302019752284,
+   "evm_db": -47.53733117333595,
+   "aclr_l_db": -50.65760526441399,
+   "aclr_r_db": -48.11691412124753,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.004587980592107001,
+   "aer_l_db": -50.65984927393475,
+   "aer_r_db": -48.11915763375758,
+   "aclr_db": -48.11691412124753,
+   "far_db": -45.8344993655074,
+   "memory_bits": {
+    "coefficients": 720,
+    "delays": 1560,
+    "shaping": 0
+   },
+   "sum_bits": 27,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 50.164,
+    "gcc, block 1": 189.676,
+    "clang, block 64": 20.109,
+    "clang, block 1": 103.093
+   },
+   "arm": {
+    "program_bytes": 880,
+    "state_bytes": 1720
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 30,
+   "bits": 10,
+   "shaped": false,
+   "nmse_db": -40.5561079704136,
+   "ib_error_db": -43.80274205858428,
+   "evm_db": -44.86931875488939,
+   "aclr_l_db": -48.984055067948944,
+   "aclr_r_db": -47.02574249235888,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": -0.002043455821812463,
+   "aer_l_db": -48.98773731432563,
+   "aer_r_db": -47.02942460915941,
+   "aclr_db": -47.02574249235888,
+   "far_db": -44.924648962985756,
+   "memory_bits": {
+    "coefficients": 600,
+    "delays": 1300,
+    "shaping": 0
+   },
+   "sum_bits": 23,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 50.053,
+    "gcc, block 1": 176.587,
+    "clang, block 64": 19.807,
+    "clang, block 1": 119.879
+   },
+   "arm": {
+    "program_bytes": 880,
+    "state_bytes": 1720
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 30,
+   "bits": 8,
+   "shaped": false,
+   "nmse_db": -33.3541283860129,
+   "ib_error_db": -37.476367848688106,
+   "evm_db": -38.33142893305153,
+   "aclr_l_db": -41.51422764625159,
+   "aclr_r_db": -41.26181860430931,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.03344145207109483,
+   "aer_l_db": -41.45399464968914,
+   "aer_r_db": -41.20158672905484,
+   "aclr_db": -41.26181860430931,
+   "far_db": -40.078126582816466,
+   "memory_bits": {
+    "coefficients": 480,
+    "delays": 1040,
+    "shaping": 0
+   },
+   "sum_bits": 19,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 49.464,
+    "gcc, block 1": 174.23,
+    "clang, block 64": 19.089,
+    "clang, block 1": 97.199
+   },
+   "arm": {
+    "program_bytes": 864,
+    "state_bytes": 1720
+   }
+  },
+  {
+   "amplifier": "apa200",
+   "terms": 30,
+   "bits": 8,
+   "shaped": true,
+   "nmse_db": -32.26579380397348,
+   "ib_error_db": -38.00870651306453,
+   "evm_db": -38.83440940935333,
+   "aclr_l_db": -47.13373438516633,
+   "aclr_r_db": -46.00866335402361,
+   "reference_aclr_l_db": -121.20311612665702,
+   "reference_aclr_r_db": -129.6941794973248,
+   "power_error_db": 0.0325531334632782,
+   "aer_l_db": -47.0742516502877,
+   "aer_r_db": -45.94918032147827,
+   "aclr_db": -46.00866335402361,
+   "far_db": -37.70647975842302,
+   "memory_bits": {
+    "coefficients": 480,
+    "delays": 1040,
+    "shaping": 1140
+   },
+   "sum_bits": 19,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 433.137,
+    "gcc, block 1": 675.286,
+    "clang, block 64": 453.333,
+    "clang, block 1": 523.582
+   },
+   "arm": {
+    "program_bytes": 1356,
+    "state_bytes": 2328
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 12,
+   "bits": null,
+   "shaped": false,
+   "operations": {
+    "mul": 65,
+    "add": 48,
+    "ops": 113,
+    "explicit_mul": 64,
+    "explicit_add": 47,
+    "nonlinear_mul": 1,
+    "nonlinear_add": 1,
+    "kernel_mul": 0,
+    "nonlinear": {
+     "sqrt": 1
+    },
+    "items": [
+     {
+      "component": "envelope powers",
+      "mul": 6,
+      "add": 1,
+      "kernel_mul": 0,
+      "nonlinear": {
+       "sqrt": 1
+      }
+     },
+     {
+      "component": "basis products x*|x|^k (complex x real, one per distinct lag/order)",
+      "mul": 10,
+      "add": 0,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex coefficients x complex basis",
+      "mul": 48,
+      "add": 24,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex accumulation",
+      "mul": 0,
+      "add": 22,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     }
+    ]
+   },
+   "nmse_db": -34.78866741974752,
+   "ib_error_db": -39.3248554110977,
+   "evm_db": null,
+   "aclr_l_db": -38.39854586589851,
+   "aclr_r_db": -36.08614478245964,
+   "power_error_db": -0.010925822809634767,
+   "aclr_db": -36.08614478245964,
+   "far_db": -37.700080568536464
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 12,
+   "bits": 12,
+   "shaped": false,
+   "nmse_db": -34.543582122787754,
+   "ib_error_db": -39.18170347633608,
+   "evm_db": null,
+   "aclr_l_db": -38.3353069957651,
+   "aclr_r_db": -36.050896178143375,
+   "power_error_db": -0.01093496987234541,
+   "aclr_db": -36.050896178143375,
+   "far_db": -37.60057578294811,
+   "memory_bits": {
+    "coefficients": 288,
+    "delays": 480,
+    "shaping": 0
+   },
+   "sum_bits": 26,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 21.134,
+    "gcc, block 1": 77.755,
+    "clang, block 64": 10.223,
+    "clang, block 1": 48.401
+   },
+   "arm": {
+    "program_bytes": 736,
+    "state_bytes": 760
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 12,
+   "bits": 10,
+   "shaped": false,
+   "nmse_db": -34.230858598096326,
+   "ib_error_db": -38.77258333944851,
+   "evm_db": null,
+   "aclr_l_db": -38.29420071934158,
+   "aclr_r_db": -36.01517424400073,
+   "power_error_db": -0.01449166499853708,
+   "aclr_db": -36.01517424400073,
+   "far_db": -37.48626995360766,
+   "memory_bits": {
+    "coefficients": 240,
+    "delays": 400,
+    "shaping": 0
+   },
+   "sum_bits": 22,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 20.835,
+    "gcc, block 1": 73.751,
+    "clang, block 64": 9.611,
+    "clang, block 1": 63.005
+   },
+   "arm": {
+    "program_bytes": 736,
+    "state_bytes": 760
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 12,
+   "bits": 8,
+   "shaped": false,
+   "nmse_db": -31.553170844624656,
+   "ib_error_db": -36.371348613034115,
+   "evm_db": null,
+   "aclr_l_db": -37.11469999421611,
+   "aclr_r_db": -35.123949139709424,
+   "power_error_db": 0.006537276700398033,
+   "aclr_db": -35.123949139709424,
+   "far_db": -36.228688123870015,
+   "memory_bits": {
+    "coefficients": 192,
+    "delays": 320,
+    "shaping": 0
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 20.536,
+    "gcc, block 1": 67.436,
+    "clang, block 64": 9.111,
+    "clang, block 1": 52.309
+   },
+   "arm": {
+    "program_bytes": 720,
+    "state_bytes": 760
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 12,
+   "bits": 8,
+   "shaped": true,
+   "nmse_db": -30.87269984006045,
+   "ib_error_db": -35.838142968829075,
+   "evm_db": null,
+   "aclr_l_db": -37.85317584226818,
+   "aclr_r_db": -35.747116208655775,
+   "power_error_db": 0.006695014244592783,
+   "aclr_db": -35.747116208655775,
+   "far_db": -35.422946986142286,
+   "memory_bits": {
+    "coefficients": 192,
+    "delays": 320,
+    "shaping": 420
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 158.98,
+    "gcc, block 1": 250.96,
+    "clang, block 64": 162.404,
+    "clang, block 1": 205.412
+   },
+   "arm": {
+    "program_bytes": 1208,
+    "state_bytes": 984
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 30,
+   "bits": null,
+   "shaped": false,
+   "operations": {
+    "mul": 165,
+    "add": 120,
+    "ops": 285,
+    "explicit_mul": 164,
+    "explicit_add": 119,
+    "nonlinear_mul": 1,
+    "nonlinear_add": 1,
+    "kernel_mul": 0,
+    "nonlinear": {
+     "sqrt": 1
+    },
+    "items": [
+     {
+      "component": "envelope powers",
+      "mul": 6,
+      "add": 1,
+      "kernel_mul": 0,
+      "nonlinear": {
+       "sqrt": 1
+      }
+     },
+     {
+      "component": "basis products x*|x|^k (complex x real, one per distinct lag/order)",
+      "mul": 38,
+      "add": 0,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex coefficients x complex basis",
+      "mul": 120,
+      "add": 60,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     },
+     {
+      "component": "complex accumulation",
+      "mul": 0,
+      "add": 58,
+      "kernel_mul": 0,
+      "nonlinear": {}
+     }
+    ]
+   },
+   "nmse_db": -34.299770730282745,
+   "ib_error_db": -39.3843947383354,
+   "evm_db": null,
+   "aclr_l_db": -41.40581648119721,
+   "aclr_r_db": -35.414292780035446,
+   "power_error_db": -0.011480435020414806,
+   "aclr_db": -35.414292780035446,
+   "far_db": -37.19844385848325
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 30,
+   "bits": 12,
+   "shaped": false,
+   "nmse_db": -33.434112963792614,
+   "ib_error_db": -38.450674287461254,
+   "evm_db": null,
+   "aclr_l_db": -40.67604333053788,
+   "aclr_r_db": -35.1145084716586,
+   "power_error_db": -0.007342714333264911,
+   "aclr_db": -35.1145084716586,
+   "far_db": -36.9757502134042,
+   "memory_bits": {
+    "coefficients": 720,
+    "delays": 1032,
+    "shaping": 0
+   },
+   "sum_bits": 26,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 51.213,
+    "gcc, block 1": 186.731,
+    "clang, block 64": 21.466,
+    "clang, block 1": 114.02
+   },
+   "arm": {
+    "program_bytes": 886,
+    "state_bytes": 1880
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 30,
+   "bits": 10,
+   "shaped": false,
+   "nmse_db": -32.94500915868644,
+   "ib_error_db": -37.69569853741318,
+   "evm_db": null,
+   "aclr_l_db": -40.5357032498464,
+   "aclr_r_db": -35.016367349196955,
+   "power_error_db": -0.021702499115350417,
+   "aclr_db": -35.016367349196955,
+   "far_db": -36.70917234449765,
+   "memory_bits": {
+    "coefficients": 600,
+    "delays": 860,
+    "shaping": 0
+   },
+   "sum_bits": 22,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 50.861,
+    "gcc, block 1": 179.183,
+    "clang, block 64": 21.244,
+    "clang, block 1": 111.025
+   },
+   "arm": {
+    "program_bytes": 890,
+    "state_bytes": 1880
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 30,
+   "bits": 8,
+   "shaped": false,
+   "nmse_db": -28.32632413400829,
+   "ib_error_db": -30.96430744805957,
+   "evm_db": null,
+   "aclr_l_db": -38.23334592438827,
+   "aclr_r_db": -34.005602431216424,
+   "power_error_db": -0.04402438523828828,
+   "aclr_db": -34.005602431216424,
+   "far_db": -34.916579984362045,
+   "memory_bits": {
+    "coefficients": 480,
+    "delays": 688,
+    "shaping": 0
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 51.009,
+    "gcc, block 1": 171.45,
+    "clang, block 64": 20.343,
+    "clang, block 1": 107.257
+   },
+   "arm": {
+    "program_bytes": 870,
+    "state_bytes": 1880
+   }
+  },
+  {
+   "amplifier": "dpa160",
+   "terms": 30,
+   "bits": 8,
+   "shaped": true,
+   "nmse_db": -27.870638491227766,
+   "ib_error_db": -30.829549375322387,
+   "evm_db": null,
+   "aclr_l_db": -39.37126818948957,
+   "aclr_r_db": -34.63115614373973,
+   "power_error_db": -0.03172656559723788,
+   "aclr_db": -34.63115614373973,
+   "far_db": -33.92820412140661,
+   "memory_bits": {
+    "coefficients": 480,
+    "delays": 688,
+    "shaping": 1260
+   },
+   "sum_bits": 18,
+   "same": true,
+   "ns": {
+    "gcc, block 64": 449.247,
+    "gcc, block 1": 721.651,
+    "clang, block 64": 481.474,
+    "clang, block 1": 578.448
+   },
+   "arm": {
+    "program_bytes": 1358,
+    "state_bytes": 2552
+   }
+  }
+ ]
+}

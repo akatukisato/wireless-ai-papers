@@ -1,0 +1,25 @@
+{
+ "note": "GitHub windows-latest, December 2026; same script as results.json / GitHubのWindowsで測った結果",
+ "gnuradio": "3.10.12.0",
+ "compiler": "gcc 16",
+ "leakage_db": {
+  "off": -44.12314940425449,
+  "off, same output power": -48.92665672293187,
+  "on": -62.79462969281226
+ },
+ "output_change_db": -2.2337444583162283,
+ "speed_msps": {
+  "apa200_12bit": {
+   "default": 19.212771417118155,
+   "buffer 32768": 25.323065279928485
+  },
+  "apa200_8bit_shaped": {
+   "default": 1.6063769323279402,
+   "buffer 32768": 1.657314257959215
+  },
+  "dpa160_10bit": {
+   "default": 27.636953220731748,
+   "buffer 32768": 41.684641394348844
+  }
+ }
+}

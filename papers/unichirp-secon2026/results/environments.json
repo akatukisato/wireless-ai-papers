@@ -1,0 +1,122 @@
+{
+ "baseline": {
+  "en": "White noise only",
+  "ja": "雑音だけ（これまでの実験と同じ）",
+  "7": {
+   "packets": 1000,
+   "snr_db": -9.989329480300691,
+   "ser": {
+    "magnitude": 0.08525,
+    "fit": 0.1648,
+    "bounded": 0.0483,
+    "clock": 0.0473
+   }
+  },
+  "10": {
+   "packets": 300,
+   "snr_db": -17.966197035163184,
+   "ser": {
+    "magnitude": 0.06,
+    "fit": 0.14566666666666667,
+    "bounded": 0.0855,
+    "clock": 0.035
+   }
+  }
+ },
+ "echo": {
+  "en": "Fixed echo: 2 us late, 3 dB weaker",
+  "ja": "動かないはね返り：100万分の2秒おくれ、強さは半分",
+  "7": {
+   "packets": 1000,
+   "snr_db": -9.989329480300691,
+   "ser": {
+    "magnitude": 0.1209,
+    "fit": 0.2151,
+    "bounded": 0.07505,
+    "clock": 0.0744
+   }
+  },
+  "10": {
+   "packets": 300,
+   "snr_db": -17.966197035163184,
+   "ser": {
+    "magnitude": 0.09783333333333333,
+    "fit": 0.1835,
+    "bounded": 0.118,
+    "clock": 0.06366666666666666
+   }
+  }
+ },
+ "tone": {
+  "en": "Steady tone in the band, as strong as the noise",
+  "ja": "使う幅の中に、雑音と同じ強さの一定の音が加わる",
+  "7": {
+   "packets": 1000,
+   "snr_db": -9.989329480300691,
+   "ser": {
+    "magnitude": 0.31745,
+    "fit": 0.42445,
+    "bounded": 0.26125,
+    "clock": 0.25835
+   }
+  },
+  "10": {
+   "packets": 300,
+   "snr_db": -17.966197035163184,
+   "ser": {
+    "magnitude": 0.315,
+    "fit": 0.4256666666666667,
+    "bounded": 0.3333333333333333,
+    "clock": 0.25933333333333336
+   }
+  }
+ },
+ "drift": {
+  "en": "Carrier drifts by 200 Hz per second",
+  "ja": "周波数が、1秒に200 Hzずつ動く",
+  "7": {
+   "packets": 1000,
+   "snr_db": -9.989329480300691,
+   "ser": {
+    "magnitude": 0.08125,
+    "fit": 0.1558,
+    "bounded": 0.04505,
+    "clock": 0.0436
+   }
+  },
+  "10": {
+   "packets": 300,
+   "snr_db": -17.966197035163184,
+   "ser": {
+    "magnitude": 0.13833333333333334,
+    "fit": 0.19216666666666668,
+    "bounded": 0.13466666666666666,
+    "clock": 0.11016666666666666
+   }
+  }
+ },
+ "two_clocks": {
+  "en": "Carrier and sampling use separate clocks",
+  "ja": "周波数と記録の速さが、別々の時計で決まる",
+  "7": {
+   "packets": 1000,
+   "snr_db": -9.989329480300691,
+   "ser": {
+    "magnitude": 0.0823,
+    "fit": 0.16075,
+    "bounded": 0.04665,
+    "clock": 0.04535
+   }
+  },
+  "10": {
+   "packets": 300,
+   "snr_db": -17.966197035163184,
+   "ser": {
+    "magnitude": 0.09183333333333334,
+    "fit": 0.1535,
+    "bounded": 0.09966666666666667,
+    "clock": 0.059833333333333336
+   }
+  }
+ }
+}

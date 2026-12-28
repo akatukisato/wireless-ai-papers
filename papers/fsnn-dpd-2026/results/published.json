@@ -1,0 +1,20 @@
+{
+ "about": "Numbers copied from the papers and from OpenDPD's public leaderboard, for comparison only. / 論文と、OpenDPDの公開の成績表から写した数字。比べるためだけに使う",
+ "paper_table2": {
+  "source": "arXiv 2607.15441, Table II, ADL9006 amplifier, measured / 論文の表II、本物のアンプを測った値",
+  "columns": ["paper_flops", "parameters", "inverse_nmse", "evm_percent", "aclr"],
+  "without_dpd": [null, null, null, 2.5, -33.09],
+  "PNN": [[360, 128, -32.8, 1.88, -39.95], [787, 287, -35.18, 1.54, -41.05], [1839, 725, -37.44, 1.39, -39.03], [2491, 911, -41.11, 1.39, -41.42]],
+  "FSNN": [[407, 98, -35.38, 1.38, -43.81], [939, 344, -37.67, 1.24, -41.24], [1768, 650, -41.16, 1.08, -41.88]]
+ },
+ "opendpd_arena": {
+  "source": "OpenDPD DPD Arena, APA_200MHz_b, same amplifier model and yardsticks as here / 同じアンプのまね役、同じものさし",
+  "columns": ["name", "parameters", "aclr_mean", "evm"],
+  "rows": [["GRU", 442, -45.43, -42.45], ["GRU", 442, -44.58, -43.11], ["GRU", 442, -46.84, -43.93], ["TRes-GRU", 447, -49.49, -48.61]]
+ },
+ "mp_dpd": {
+  "source": "arXiv 2404.15364, Table I, DPA_160MHz, measured / 論文の表I、本物のアンプを測った値",
+  "columns": ["name", "aclr_left", "aclr_right", "evm"],
+  "rows": [["no DPD", -31.69, -32.45, -27.05], ["GMP", -40.79, -40.86, -29.27], ["float32", -43.36, -45.3, -38.46], ["int16", -43.75, -45.27, -38.72], ["int12", -42.36, -43.79, -37.45], ["int8", -35.84, -35.7, -28.89]]
+ }
+}

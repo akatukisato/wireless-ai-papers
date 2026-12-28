@@ -1,0 +1,29 @@
+# Runs the tests on GitHub for every pull request and every push to main.
+# 変更を提案するたびに、GitHubが自動でテスト（答え合わせ）を行うための設定。
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The CPU build of PyTorch is much smaller. / CPU用のPyTorchのほうが、ずっと小さい
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,dpd,sionna]"
+      - run: pytest -q
+      - run: pytest -q ports/gmp-dpd-sionna
+  # GNU Radio comes from Ubuntu and uses the system Python. / GNU Radioの部品の答え合わせ
+  gnuradio:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnuradio python3-pytest
+      - run: /usr/bin/python3 -m pytest -q ports/gmp-dpd-gnuradio
